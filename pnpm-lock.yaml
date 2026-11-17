@@ -449,11 +449,11 @@ importers:
   packages/data:
     dependencies:
       '@zerodev/data-api-contract':
-        specifier: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@649c958
-        version: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@649c958(zod@4.6.6)
+        specifier: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@1b45fab
+        version: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@1b45fab(zod@4.6.6)
       '@zerodev/data-api-stamp':
-        specifier: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@649c958
-        version: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@649c958(zod@4.6.6)
+        specifier: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@1b45fab
+        version: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@1b45fab(zod@4.6.6)
       '@zerodev/wallet-core':
         specifier: workspace:*
         version: link:../core
@@ -470,6 +470,12 @@ importers:
       '@wagmi/core':
         specifier: 3.6.0
         version: 3.6.0(@tanstack/query-core@5.101.2)(@types/react@19.2.17)(react@19.2.3)(typescript@5.9.3)(use-sync-external-store@1.7.0(react@19.2.3))(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))
+      '@zerodev/ecdsa-validator':
+        specifier: ^5.4.9
+        version: 5.4.9(@zerodev/sdk@5.5.4(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6)))(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))
+      '@zerodev/sdk':
+        specifier: 5.5.4
+        version: 5.5.4(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))
       react:
         specifier: 19.2.3
         version: 19.2.3
@@ -5315,16 +5321,16 @@ packages:
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
     engines: {node: '>=14.6'}
 
-  '@zerodev/data-api-contract@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@649c958':
-    resolution: {tarball: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@649c958}
-    version: 0.1.0
+  '@zerodev/data-api-contract@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@1b45fab':
+    resolution: {tarball: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@1b45fab}
+    version: 0.3.0
     engines: {node: '>=20.19.0'}
     peerDependencies:
       zod: ^4.6.6
 
-  '@zerodev/data-api-stamp@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@649c958':
-    resolution: {tarball: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@649c958}
-    version: 0.1.0
+  '@zerodev/data-api-stamp@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@1b45fab':
+    resolution: {tarball: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@1b45fab}
+    version: 0.2.0
     engines: {node: '>=20.19.0'}
     peerDependencies:
       zod: ^4.6.6
@@ -16023,11 +16029,11 @@ snapshots:
 
   '@xmldom/xmldom@0.9.12': {}
 
-  '@zerodev/data-api-contract@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@649c958(zod@4.6.6)':
+  '@zerodev/data-api-contract@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@1b45fab(zod@4.6.6)':
     dependencies:
       zod: 4.6.6
 
-  '@zerodev/data-api-stamp@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@649c958(zod@4.6.6)':
+  '@zerodev/data-api-stamp@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@1b45fab(zod@4.6.6)':
     dependencies:
       '@noble/curves': 2.2.0
       json-canonicalize: 2.0.0
