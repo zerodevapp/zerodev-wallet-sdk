@@ -8,6 +8,13 @@ runtime, so `zod` (`^4.1.0`) is a peer dependency alongside `wagmi`,
 
 ## Transaction history
 
+Works only for the ZeroDev embedded wallet: the address KMS manages for the
+signed-in user (its Kernel account in 4337 mode). There is no address
+parameter. With any other wallet connected, no request is sent:
+`useTransactionHistory` returns `unsupportedWallet: true`,
+`getTransactionHistory` throws `UnsupportedWalletError`, and `<TxHistory />`
+says history is not available for this wallet.
+
 ```ts
 import { useTransactionHistory } from '@zerodev/wallet-data'
 

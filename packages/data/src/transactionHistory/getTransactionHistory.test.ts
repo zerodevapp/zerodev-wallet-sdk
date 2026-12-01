@@ -4,9 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DataApiError } from '../errors.js'
 
 const h = vi.hoisted(() => ({
+  getAccount: vi.fn(),
   getZeroDevConnector: vi.fn(),
   getZeroDevStore: vi.fn(),
   getZeroDevWallet: vi.fn(),
+}))
+
+vi.mock('@wagmi/core', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getAccount: h.getAccount,
 }))
 
 vi.mock('@zerodev/wallet-react', async (importOriginal) => ({
@@ -57,6 +63,7 @@ describe('getTransactionHistory', () => {
     vi.setSystemTime(NOW)
     fetchMock = vi.fn(async () => jsonResponse({ items: [], next: 'cursor-2' }))
     vi.stubGlobal('fetch', fetchMock)
+    h.getAccount.mockReturnValue({ connector })
     h.getZeroDevConnector.mockReturnValue(connector)
     h.getZeroDevStore.mockResolvedValue({
       getState: vi.fn(() => ({ oauthConfig: { projectId: PROJECT_ID } })),
@@ -273,6 +280,28 @@ describe('getTransactionHistory', () => {
       getTransactionHistory(config, { baseUrl: 'https://data.example' }),
     ).rejects.toMatchObject({ name: 'NotAuthenticatedError' })
     expect(h.getZeroDevStore).not.toHaveBeenCalled()
+  })
+
+  it('throws for another wallet even when the ZeroDev connector still has a session', async () => {
+    // The user signed in with the embedded wallet, then switched to MetaMask.
+    h.getAccount.mockReturnValue({ connector: { id: 'io.metamask' } })
+
+    await expect(
+      getTransactionHistory(config, { baseUrl: 'https://data.example' }),
+    ).rejects.toMatchObject({ name: 'UnsupportedWalletError' })
+    expect(connector.getAccounts).not.toHaveBeenCalled()
+    expect(h.getZeroDevStore).not.toHaveBeenCalled()
+    expect(stamper.stamp).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('fails as not authenticated when no wallet is connected', async () => {
+    h.getAccount.mockReturnValue({ connector: undefined })
+
+    await expect(
+      getTransactionHistory(config, { baseUrl: 'https://data.example' }),
+    ).rejects.toMatchObject({ name: 'NotAuthenticatedError' })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('fails before signing when the connector has no project id', async () => {
