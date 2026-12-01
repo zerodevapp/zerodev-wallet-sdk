@@ -5,6 +5,7 @@ import {
   approveUnlimitedTx,
   deployTx,
   failedTx,
+  NFT_ADDRESS,
   nftMintTx,
   paidMintTx,
   pendingTx,
@@ -77,7 +78,7 @@ describe('TransactionDetails', () => {
       <TransactionDetails
         transaction={{
           ...nftMintTx,
-          nft: { tokenId: '1974', name: 'Rexy #1974' },
+          nft: { address: NFT_ADDRESS, tokenId: '1974', name: 'Rexy #1974' },
         }}
       />,
     )
@@ -88,7 +89,10 @@ describe('TransactionDetails', () => {
   it('shows only the token id when the NFT has no name', () => {
     render(
       <TransactionDetails
-        transaction={{ ...nftMintTx, nft: { tokenId: '42' } }}
+        transaction={{
+          ...nftMintTx,
+          nft: { address: NFT_ADDRESS, tokenId: '42' },
+        }}
       />,
     )
     expect(screen.getAllByText('#42')).toHaveLength(1)

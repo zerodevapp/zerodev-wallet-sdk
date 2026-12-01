@@ -8,6 +8,7 @@ import {
   approveTx,
   approveUnlimitedTx,
   deployTx,
+  NFT_ADDRESS,
   nftMintTx,
   nftSwapTx,
   paidMintTx,
@@ -141,14 +142,20 @@ describe('toTxHistoryEntry', () => {
   })
 
   it('falls back to the token id for an unnamed NFT', () => {
-    const entry = toTxHistoryEntry({ ...nftMintTx, nft: { tokenId: '42' } })
+    const entry = toTxHistoryEntry({
+      ...nftMintTx,
+      nft: { address: NFT_ADDRESS, tokenId: '42' },
+    })
     expect(entry?.value).toBe('#42')
   })
 
   it('shortens a hash-length token id in the middle', () => {
     const tokenId =
       '7463162001623910943986643725172978304434114419376994332435389642745445351428'
-    const entry = toTxHistoryEntry({ ...nftMintTx, nft: { tokenId } })
+    const entry = toTxHistoryEntry({
+      ...nftMintTx,
+      nft: { address: NFT_ADDRESS, tokenId },
+    })
     expect(entry?.value).toBe('#74631620…351428')
     expect(formatTokenId('1234567890123456')).toBe('#1234567890123456')
   })
@@ -156,7 +163,7 @@ describe('toTxHistoryEntry', () => {
   it('appends the count to an NFT held in quantity', () => {
     const entry = toTxHistoryEntry({
       ...nftMintTx,
-      nft: { tokenId: '0', name: 'Bonfires NFT' },
+      nft: { address: NFT_ADDRESS, tokenId: '0', name: 'Bonfires NFT' },
       quantity: quantity(5, 0),
     })
     expect(entry?.value).toBe('Bonfires NFT ×5')
