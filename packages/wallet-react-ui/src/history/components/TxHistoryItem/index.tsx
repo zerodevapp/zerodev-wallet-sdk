@@ -1,8 +1,8 @@
 import { cn, Icon, type IconName, Text } from '@zerodev/react-ui'
 import { useState } from 'react'
 import type { TxHistoryStatus } from '../../types'
-import type { AssetFallback } from '../../utils/toTxHistoryEntry'
-import { AssetFallbackMark } from '../AssetFallback'
+import type { AssetFallback, StackedAsset } from '../../utils/toTxHistoryEntry'
+import { AssetFallbackMark, AssetStack } from '../AssetFallback'
 
 export const TX_HISTORY_STATUS_COLOR: Record<TxHistoryStatus, string> = {
   Pending: 'zd:text-brand-primary',
@@ -18,6 +18,8 @@ export interface TxHistoryItemProps {
   imageUri?: string
   /** Stands in for `imageUri` when it is absent or fails to load. */
   fallback?: AssetFallback
+  /** Several assets: up to two, drawn side by side in place of the image. */
+  stack?: StackedAsset[]
   /** Truncates when long; the value keeps its space. */
   title: string
   /** Truncates past roughly half the row. */
@@ -33,6 +35,7 @@ export function TxHistoryItem({
   icon,
   imageUri,
   fallback,
+  stack,
   title,
   value,
   unit,
@@ -47,7 +50,7 @@ export function TxHistoryItem({
         className,
       )}
     >
-      <Tile icon={icon} imageUri={imageUri} fallback={fallback} />
+      <Tile icon={icon} imageUri={imageUri} fallback={fallback} stack={stack} />
 
       <div className="zd:flex zd:min-w-0 zd:flex-1 zd:flex-col zd:gap-2">
         <div className="zd:flex zd:w-full zd:items-center zd:justify-between zd:gap-2">
@@ -87,20 +90,25 @@ export function TxHistoryItem({
   )
 }
 
-/** An asset: its image or its fallback, with the operation as a badge. No
- * asset: the operation glyph alone. */
+/** An asset: its image or its fallback, with the operation as a badge.
+ * Several assets: two of them side by side, with the badge. No asset: the
+ * operation glyph alone. */
 function Tile({
   icon,
   imageUri,
   fallback,
+  stack,
 }: {
   icon: IconName
   imageUri: string | undefined
   fallback: AssetFallback | undefined
+  stack: StackedAsset[] | undefined
 }) {
   const [failed, setFailed] = useState(false)
   const image = imageUri && !failed ? imageUri : undefined
-  const asset = image ? (
+  const asset = stack ? (
+    <AssetStack stack={stack} />
+  ) : image ? (
     <img
       src={image}
       alt=""
