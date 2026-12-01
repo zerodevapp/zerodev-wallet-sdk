@@ -17,10 +17,19 @@ export interface TokenSummaryProps {
    * (transaction details). Display-agnostic on purpose: which of fiat /
    * token amount leads varies per screen. */
   primaryValue: string
+  /** The headline's text size. A long headline, such as a list of amounts,
+   * reads better a step or two smaller. Default `'h1'`. */
+  primarySize?: 'h1' | 'h2' | 'h3'
   /** Secondary line under the headline; omitted → single-line hero. */
   secondaryValue?: string | undefined
   className?: string
 }
+
+const PRIMARY_SIZE = {
+  h1: 'zd:text-h1',
+  h2: 'zd:text-h2',
+  h3: 'zd:text-h3',
+} as const
 
 /**
  * Token-value hero (Figma "Portfolio Value", `15873:58532` /
@@ -34,6 +43,7 @@ export function TokenSummary({
   tokenFallback,
   badgeLogoUrl,
   primaryValue,
+  primarySize = 'h1',
   secondaryValue,
   className,
 }: TokenSummaryProps) {
@@ -45,7 +55,12 @@ export function TokenSummary({
         variant="ghost"
         className="zd:flex zd:w-full zd:flex-col zd:items-center zd:gap-2 zd:rounded-2xl zd:px-2 zd:pt-16 zd:pb-2"
       >
-        <Text className="zd:max-w-full zd:line-clamp-2 zd:wrap-anywhere zd:text-balance zd:text-center zd:text-h1">
+        <Text
+          className={cn(
+            'zd:max-w-full zd:line-clamp-2 zd:wrap-anywhere zd:text-balance zd:text-center',
+            PRIMARY_SIZE[primarySize],
+          )}
+        >
           {primaryValue}
         </Text>
         {secondaryValue && (

@@ -42,6 +42,43 @@ export const BatchSendMixed: Story = {
   args: { transaction: GOLDEN.batchSendMixed },
 }
 
+/** Two rewards claimed at once: both amounts in the headline. */
+export const ReceiveMany: Story = { args: { transaction: GOLDEN.receiveMany } }
+
+const batchTransfers = GOLDEN.batchSendMixed.transfers ?? []
+
+/** Three assets: the headline steps down a size to keep its height. */
+export const ThreeAssets: Story = {
+  args: {
+    transaction: {
+      ...GOLDEN.batchSendMixed,
+      transfers: [
+        ...batchTransfers,
+        ...batchTransfers.flatMap((transfer) =>
+          transfer.kind === 'token' && transfer.token.symbol === 'USDC'
+            ? [
+                {
+                  ...transfer,
+                  quantity: {
+                    int: '2500000000000000000',
+                    decimals: 18,
+                    float: 2.5,
+                    numeric: '2.5',
+                  },
+                  token: {
+                    ...transfer.token,
+                    symbol: 'USDT0',
+                    address: '0x0000000000000000000000000000000000000d41',
+                  },
+                },
+              ]
+            : [],
+        ),
+      ],
+    },
+  },
+}
+
 export const NftMint: Story = { args: { transaction: GOLDEN.mint } }
 
 export const NftMintInQuantity: Story = {

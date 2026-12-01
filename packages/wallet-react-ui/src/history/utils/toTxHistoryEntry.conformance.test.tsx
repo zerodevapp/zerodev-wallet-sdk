@@ -10,6 +10,8 @@ import {
 import { afterEach, describe, expect, it } from 'vitest'
 import { TransactionDetails } from '../pages/TransactionDetails'
 import {
+  assetKey,
+  headlineAssets,
   TX_HISTORY_STATUS,
   tokenUnit,
   toTxHistoryEntry,
@@ -20,6 +22,9 @@ afterEach(cleanup)
 /** What the row must name: the incoming side when there is one, else the
  * only side. Mirrors the contract the Data API documents for its fields. */
 function expectedAsset(tx: TransactionHistoryTransaction) {
+  // Several assets: the title names or counts them, and there is no value.
+  if (headlineAssets(tx).length > 1)
+    return { label: undefined, value: undefined }
   if (tx.destNft)
     return { label: 'NFT', value: tx.destNft.name ?? `#${tx.destNft.tokenId}` }
   if (tx.destToken && tx.destQuantity) {
@@ -62,6 +67,21 @@ describe('every contract fixture', () => {
     },
   )
 
+  // The Data API picks the item's asset, and `headlineAssets` picks the side
+  // again from `transfers`. With one asset on that side they must agree.
+  it.each(TRANSACTION_HISTORY_TRANSACTION_FIXTURE_IDS)(
+    '%s: one headline asset is the item asset',
+    (id) => {
+      const tx = TRANSACTION_HISTORY_TRANSACTION_FIXTURES[id]
+      const [only, ...rest] = headlineAssets(tx)
+      if (!only || rest.length > 0) return
+      const itemKey = tx.nft
+        ? `nft:${tx.nft.address}:${tx.nft.tokenId}`
+        : `token:${tx.token?.address ?? tx.token?.symbol ?? ''}`
+      expect(assetKey(only)).toBe(itemKey)
+    },
+  )
+
   it.each(TRANSACTION_HISTORY_TRANSACTION_FIXTURE_IDS)(
     '%s renders its details page',
     (id) => {
@@ -79,7 +99,11 @@ describe('every contract fixture', () => {
 
 const ROWS: [TransactionHistoryTransactionFixtureId, string, string?][] = [
   ['send', 'Sent USDC', '5 USDC'],
-  ['receiveClaim', 'Claimed ETH', '0.005585 ETH'],
+  ['receiveClaim', 'Claimed ETH and USDT'],
+  ['receiveMany', 'Received CVX and CRV'],
+  ['batchSend', 'Sent ETH', '0.001 ETH'],
+  ['batchSendMixed', 'Sent ETH and USDC'],
+  ['deposit', 'Deposited pmUSD and iREET'],
   ['selfSend', 'Sent ETH', '0.00009375 ETH'],
   ['sendSponsored', 'Sent ETH', '0.001 ETH'],
   ['swapTwoSided', 'Swapped USDC → USDT0', '1.4999 USDT0'],

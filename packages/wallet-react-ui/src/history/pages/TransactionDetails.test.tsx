@@ -111,7 +111,7 @@ describe('TransactionDetails', () => {
     ).toBe(1)
   })
 
-  it('shows initials in the tile and the address in the table for a bare token', () => {
+  it('shows a placeholder in the tile and the address in the table for a bare token', () => {
     const { symbol: _s, imageUri: _i, ...token } = USDC
     render(<TransactionDetails transaction={{ ...sendTx, token }} />)
     expect(screen.getByText('?')).toBeDefined()
@@ -119,7 +119,7 @@ describe('TransactionDetails', () => {
     expect(screen.getByText('25 Unknown token')).toBeDefined()
   })
 
-  it('draws the glyph, not initials, in the hero of an NFT without an image', () => {
+  it('draws the glyph, not text, in the hero of an NFT without an image', () => {
     const { container } = render(
       <TransactionDetails
         transaction={{
@@ -143,7 +143,7 @@ describe('TransactionDetails', () => {
       />,
     )
     // USDC is the headline: once in the hero, once in its card.
-    expect(screen.getAllByText('USD')).toHaveLength(2)
+    expect(screen.getAllByText('USDC')).toHaveLength(2)
     expect(screen.getAllByText('ETH')).toHaveLength(1)
   })
 
@@ -187,6 +187,40 @@ describe('TransactionDetails', () => {
       expect(screen.queryByText('Transfers')).toBeNull()
       expect(screen.getByText('Operator')).toBeDefined()
       expect(screen.getByText('0x1e00...3c71')).toBeDefined()
+    })
+
+    it('headlines several assets with every amount, under the title', () => {
+      render(<TransactionDetails transaction={FIXTURES.batchSendMixed} />)
+      expect(screen.getAllByText('Sent ETH and USDC')).toHaveLength(1)
+      expect(screen.getByText('0.0005 ETH, 1 USDC')).toBeDefined()
+      expect(screen.getAllByText('−0.0005 ETH')).toHaveLength(1)
+      expect(screen.getAllByText('−1 USDC')).toHaveLength(1)
+    })
+
+    it('shrinks the headline as the list of amounts grows', () => {
+      render(<TransactionDetails transaction={FIXTURES.batchSendMixed} />)
+      expect(screen.getByText('0.0005 ETH, 1 USDC').className).toContain(
+        'zd:text-h2',
+      )
+      cleanup()
+      render(<TransactionDetails transaction={FIXTURES.receiveMany} />)
+      expect(
+        screen.getByText('24.4298 CVX, 24,429.78 CRV').className,
+      ).toContain('zd:text-h3')
+    })
+
+    it('leaves the section out when it would repeat the two side cards', () => {
+      render(<TransactionDetails transaction={FIXTURES.mintNftQuantity} />)
+      expect(screen.queryByText('Transfers')).toBeNull()
+      cleanup()
+      render(<TransactionDetails transaction={FIXTURES.swapTwoSided} />)
+      expect(screen.queryByText('Transfers')).toBeNull()
+    })
+
+    it('keeps the section when a swap moved more than its two sides', () => {
+      // An NFT sale that also pays a marketplace fee: three transfers.
+      render(<TransactionDetails transaction={FIXTURES.swapNftForToken} />)
+      expect(screen.getByText('Transfers')).toBeDefined()
     })
 
     it('shows neither for a transaction without transfers or approvals', () => {

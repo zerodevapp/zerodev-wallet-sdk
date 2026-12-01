@@ -281,7 +281,7 @@ const handle = useSolanaWallet()              // signing: signMessage, signTrans
 | `<TxHistoryView />` | The full screen on its own: list, details step, and top nav for a `HistoryFeed` you supply. `<TxHistory />` is this view over the Data API hook. Props: `feed`, `onClose`, `size`, `className`. |
 | `<History />` | The list view on its own. Renders a `HistoryFeed` (`loading`, `error`, or `ready` with Load more and Refresh). Props: `feed`, `onSelectEntry`. |
 | `<TransactionDetails />` | The details view on its own for one Data API transaction, headed by the same title as its row ("Sent USDC", "Swapped NFT → WETH"). Props: `transaction`. |
-| `toTxHistoryEntry` | Maps a Data API transaction history item to a `TxHistoryEntry` row, or `undefined` for an unparsed item without a timestamp. The row describes what came in on a two-sided transaction, shows an allowance as "Unlimited" when it is the max uint and as the bare unit when it is zero, and appends a count to an NFT held in quantity. |
+| `toTxHistoryEntry` | Maps a Data API transaction history item to a `TxHistoryEntry` row, or `undefined` for an unparsed item without a timestamp. The row describes what came in on a two-sided transaction, shows an allowance as "Unlimited" when it is the max uint and as the bare unit when it is zero, and appends a count to an NFT held in quantity. When the transaction moved two or more different assets on that side, the title names both ("Sent ETH and USDC") or counts them ("Sent 3 assets"), `stack` carries up to two of them for the tile, and the row has no value. |
 
 ### Types
 

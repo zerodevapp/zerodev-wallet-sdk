@@ -2,6 +2,7 @@ import type {
   TransactionHistoryOperation,
   TransactionHistoryStatus,
 } from '@zerodev/wallet-data'
+import { TRANSACTION_HISTORY_TRANSACTION_FIXTURES as GOLDEN } from '@zerodev/wallet-data/fixtures'
 import { describe, expect, it } from 'vitest'
 import {
   approveCollectionTx,
@@ -26,6 +27,7 @@ import type { TxHistoryStatus } from '../types'
 import {
   formatQuantity,
   formatTokenId,
+  headlineAmounts,
   toTxHistoryEntry,
 } from './toTxHistoryEntry'
 
@@ -131,8 +133,91 @@ describe('toTxHistoryEntry', () => {
     expect(entry?.value).toBe('1 ETH')
   })
 
-  it('gives a token its initials as the fallback', () => {
-    expect(toTxHistoryEntry(sendTx)?.fallback).toEqual({ text: 'USD' })
+  describe('several assets on the side the row describes', () => {
+    it('names both when there are two, with a stack and no value', () => {
+      const entry = toTxHistoryEntry(GOLDEN.batchSendMixed)
+      expect(entry?.title).toBe('Sent ETH and USDC')
+      expect(entry).not.toHaveProperty('value')
+      expect(entry?.stack).toHaveLength(2)
+      expect(entry?.stack?.[0]?.fallback).toEqual({ text: 'ETH' })
+      expect(entry?.stack?.[1]?.fallback).toEqual({ text: 'USDC' })
+    })
+
+    it('reads the incoming side when nothing left', () => {
+      expect(toTxHistoryEntry(GOLDEN.receiveMany)?.title).toBe(
+        'Received CVX and CRV',
+      )
+    })
+
+    it('keeps one asset and its total for the same token to two addresses', () => {
+      const entry = toTxHistoryEntry(GOLDEN.batchSend)
+      expect(entry?.title).toBe('Sent ETH')
+      expect(entry?.value).toBe('0.001 ETH')
+      expect(entry).not.toHaveProperty('stack')
+    })
+
+    it('counts three or more', () => {
+      const [eth, usdc] = GOLDEN.batchSendMixed.transfers ?? []
+      if (!eth || !usdc || usdc.kind !== 'token') throw new Error('fixture')
+      const third = {
+        ...usdc,
+        token: { ...usdc.token, symbol: 'DAI', address: '0xdai' },
+      }
+      const entry = toTxHistoryEntry({
+        ...GOLDEN.batchSendMixed,
+        transfers: [eth, usdc, third],
+      })
+      expect(entry?.title).toBe('Sent 3 assets')
+      expect(entry?.stack).toHaveLength(2)
+    })
+
+    it('tells two NFTs with one token id apart by their contract', () => {
+      const nft = (address: string) =>
+        ({
+          kind: 'nft',
+          direction: 'out',
+          quantity: quantity(1, 0),
+          nft: { address, tokenId: '7' },
+        }) as const
+      const entry = toTxHistoryEntry({
+        ...sendTx,
+        transfers: [nft('0xaaa'), nft('0xbbb')],
+      })
+      expect(entry?.title).toBe('Sent 2 NFTs')
+      expect(entry?.stack?.[0]?.fallback).toEqual({ icon: 'imageFill' })
+    })
+
+    it('lists what each asset amounted to, totalling one sent twice', () => {
+      expect(headlineAmounts(GOLDEN.batchSendMixed)).toEqual([
+        '0.0005 ETH',
+        '1 USDC',
+      ])
+      const [eth, usdc] = GOLDEN.batchSendMixed.transfers ?? []
+      if (!eth || !usdc) throw new Error('fixture')
+      expect(
+        headlineAmounts({
+          ...GOLDEN.batchSendMixed,
+          transfers: [eth, eth, usdc],
+        }),
+      ).toEqual(['0.001 ETH', '1 USDC'])
+      expect(headlineAmounts(GOLDEN.batchSend)).toEqual([])
+    })
+
+    it('keeps a swap as Swapped A → B', () => {
+      const entry = toTxHistoryEntry(GOLDEN.swapNftForToken)
+      expect(entry?.title).toBe('Swapped NFT → WETH')
+      expect(entry).not.toHaveProperty('stack')
+    })
+
+    it('does not count approvals', () => {
+      const entry = toTxHistoryEntry(GOLDEN.execute)
+      expect(entry).not.toHaveProperty('stack')
+      expect(entry?.value).toBeDefined()
+    })
+  })
+
+  it('gives a token its whole symbol as the fallback', () => {
+    expect(toTxHistoryEntry(sendTx)?.fallback).toEqual({ text: 'USDC' })
   })
 
   it('gives a row without an asset no fallback', () => {

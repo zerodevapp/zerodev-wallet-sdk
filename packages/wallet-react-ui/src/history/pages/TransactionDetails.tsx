@@ -17,17 +17,20 @@ import type {
   TransactionHistoryTransaction,
 } from '@zerodev/wallet-data'
 import { shortenHex } from '../../shared/utils/common'
-import { AssetFallbackMark } from '../components/AssetFallback'
+import { AssetFallbackMark, AssetStack } from '../components/AssetFallback'
 import { TX_HISTORY_STATUS_COLOR } from '../components/TxHistoryItem'
 import { formatDateTime, formatUsd } from '../utils/format'
 import { type MovementLine, movementLines } from '../utils/movementLines'
 import {
   assetSides,
+  assetStack,
   describeSide,
   formatAmount,
+  headlineAmounts,
   headlineSide,
   operationIcon,
   type SideText,
+  type StackedAsset,
   TX_HISTORY_STATUS,
   transactionTitle,
 } from '../utils/toTxHistoryEntry'
@@ -42,13 +45,22 @@ export function TransactionDetails({
   const sides = assetSides(tx)
   const headline = headlineSide(sides)
   const title = transactionTitle(tx)
-  const asset = headline && describeSide(headline, tx.operation)
+  const stack = assetStack(tx)
+  // Several assets: the hero lists each amount, under the title.
+  const asset =
+    !stack && headline ? describeSide(headline, tx.operation) : undefined
   const from = sides.from && describeSide(sides.from, tx.operation)
   const to = sides.to && describeSide(sides.to, tx.operation)
   const pair = from && to ? { from, to } : undefined
   const movements = movementLines(tx)
   // One movement is a row in the details table. Several get their own section.
   const [onlyMovement] = movements.length === 1 ? movements : []
+  // One asset out and one in, with no approval, is what the two side cards
+  // already show.
+  const repeatsCards =
+    pair !== undefined &&
+    movements.length === 2 &&
+    (tx.approvals?.length ?? 0) === 0
   const unnamedToken =
     headline?.kind === 'token' && !headline.token.symbol
       ? headline.token
@@ -56,20 +68,26 @@ export function TransactionDetails({
 
   return (
     <div className="zd:flex zd:w-full zd:flex-col zd:gap-3 zd:pt-4 zd:pb-6">
-      {asset && <Text className="zd:text-center zd:text-body1">{title}</Text>}
+      {(asset || stack) && (
+        <Text className="zd:text-center zd:text-body1">{title}</Text>
+      )}
       <TokenSummary
         {...(asset
           ? heroProps(asset)
-          : {
-              primaryValue: title,
-              tokenFallback: (
-                <Icon
-                  name={operationIcon(tx.operation)}
-                  className="zd:size-6"
-                />
-              ),
-            })}
-        {...(tx.chain.iconUri && { badgeLogoUrl: tx.chain.iconUri })}
+          : stack
+            ? stackedHeroProps(headlineAmounts(tx).join(', '), stack)
+            : {
+                primaryValue: title,
+                tokenFallback: (
+                  <Icon
+                    name={operationIcon(tx.operation)}
+                    className="zd:size-6"
+                  />
+                ),
+              })}
+        // Two assets fill the tile, so the chain badge would cover the second.
+        // The network is in the details table.
+        {...(tx.chain.iconUri && !stack && { badgeLogoUrl: tx.chain.iconUri })}
       />
       {pair && (
         <ArrowCardPair
@@ -82,7 +100,7 @@ export function TransactionDetails({
         />
       )}
 
-      {movements.length > 1 && (
+      {movements.length > 1 && !repeatsCards && (
         <Section title="Transfers">
           {movements.map((movement) => (
             <DataRow
@@ -167,8 +185,23 @@ const PREPOSITION: Record<MovementLine['role'], string> = {
 
 type Hero = Pick<
   TokenSummaryProps,
-  'primaryValue' | 'secondaryValue' | 'tokenLogoUrl' | 'tokenFallback'
+  | 'primaryValue'
+  | 'primarySize'
+  | 'secondaryValue'
+  | 'tokenLogoUrl'
+  | 'tokenFallback'
 >
+
+/** Every amount in one headline, a step smaller the longer the list gets,
+ * so three assets do not take more room than one. */
+function stackedHeroProps(amounts: string, stack: StackedAsset[]): Hero {
+  return {
+    primaryValue: amounts,
+    primarySize:
+      amounts.length <= 12 ? 'h1' : amounts.length <= 20 ? 'h2' : 'h3',
+    tokenFallback: <AssetStack stack={stack} large />,
+  }
+}
 
 /** The headline card: the token id under an NFT's name, the USD value under
  * a token amount, the asset's fallback in the tile when it has no image. */
@@ -178,7 +211,7 @@ function heroProps(side: SideText): Hero {
     primaryValue: side.text,
     ...(secondary && { secondaryValue: secondary }),
     ...(side.imageUri && { tokenLogoUrl: side.imageUri }),
-    tokenFallback: <AssetFallbackMark fallback={side.fallback} />,
+    tokenFallback: <AssetFallbackMark fallback={side.fallback} size="hero" />,
   }
 }
 

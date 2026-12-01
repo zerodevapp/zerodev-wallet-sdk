@@ -133,6 +133,41 @@ describe('TxHistoryItem', () => {
       ).toBeDefined()
     })
 
+    it('draws two stacked assets with the operation as a badge', () => {
+      const { container } = render(
+        <TxHistoryItem
+          {...baseProps}
+          stack={[
+            { imageUri: 'https://x/eth.png', fallback: { text: 'ETH' } },
+            { fallback: { text: 'USD' } },
+          ]}
+        />,
+      )
+      expect(
+        container.querySelector('img[src="https://x/eth.png"]'),
+      ).not.toBeNull()
+      expect(screen.getByText('USD')).toBeDefined()
+      expect(screen.queryByText('ETH')).toBeNull()
+      expect(
+        screen.getByTestId('icon-arrowSwapHorizontalOutline'),
+      ).toBeDefined()
+    })
+
+    it('falls back per asset when a stacked image fails to load', () => {
+      const { container } = render(
+        <TxHistoryItem
+          {...baseProps}
+          stack={[
+            { imageUri: 'https://x/broken.png', fallback: { text: 'ETH' } },
+            { fallback: { text: 'USD' } },
+          ]}
+        />,
+      )
+      fireEvent.error(container.querySelector('img') as Element)
+      expect(screen.getByText('ETH')).toBeDefined()
+      expect(screen.getByText('USD')).toBeDefined()
+    })
+
     it('renders without a value', () => {
       const { value: _, ...withoutValue } = baseProps
       render(<TxHistoryItem {...withoutValue} />)
