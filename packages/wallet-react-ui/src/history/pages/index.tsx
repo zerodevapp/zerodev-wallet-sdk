@@ -23,6 +23,10 @@ export interface TxHistoryProps {
  * Transaction history widget. Fetches the connected ZeroDev wallet's
  * history from the Data API and stays in its loading state until the
  * wallet is connected.
+ *
+ * Works only for the ZeroDev embedded wallet: the address KMS manages for
+ * the signed-in user (its Kernel account in 4337 mode). With any other
+ * wallet connected it sends no request and says history is not available.
  */
 export function TxHistory({
   dataApi,
@@ -56,6 +60,8 @@ function toFeed(
   history: ReturnType<typeof useTransactionHistory>,
   entries: TxHistoryEntry[],
 ): HistoryFeed {
+  // Checked first: the message holds whatever state the query is in.
+  if (history.unsupportedWallet) return { status: 'unsupported' }
   if (history.status === 'pending') return { status: 'loading' }
   // TanStack reports a failed fetchNextPage or refetch as status 'error' but
   // keeps the loaded pages, so the list stays and the error shows inline.

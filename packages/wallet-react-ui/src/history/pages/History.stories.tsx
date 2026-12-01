@@ -55,6 +55,9 @@ export const Loading: Story = {}
 
 export const Empty: Story = { args: { feed: ready([]) } }
 
+/** A wallet other than the ZeroDev embedded wallet is connected. */
+export const Unsupported: Story = { args: { feed: { status: 'unsupported' } } }
+
 export const AllOperations: Story = {
   args: { feed: ready(SCENARIOS.allOperations) },
 }
