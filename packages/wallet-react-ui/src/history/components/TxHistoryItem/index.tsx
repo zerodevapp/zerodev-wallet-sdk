@@ -1,6 +1,8 @@
 import { cn, Icon, type IconName, Text } from '@zerodev/react-ui'
 import { useState } from 'react'
 import type { TxHistoryStatus } from '../../types'
+import type { AssetFallback } from '../../utils/toTxHistoryEntry'
+import { AssetFallbackMark } from '../AssetFallback'
 
 export const TX_HISTORY_STATUS_COLOR: Record<TxHistoryStatus, string> = {
   Pending: 'zd:text-brand-primary',
@@ -10,10 +12,12 @@ export const TX_HISTORY_STATUS_COLOR: Record<TxHistoryStatus, string> = {
 }
 
 export interface TxHistoryItemProps {
-  /** The operation glyph: the tile when there is no image, a badge on it otherwise. */
+  /** The operation glyph: the tile when the row has no asset, a badge otherwise. */
   icon: IconName
-  /** The asset image for the tile. Falls back to the glyph if it fails to load. */
+  /** The asset image for the tile. */
   imageUri?: string
+  /** Stands in for `imageUri` when it is absent or fails to load. */
+  fallback?: AssetFallback
   /** Truncates when long; the value keeps its space. */
   title: string
   /** Truncates past roughly half the row. */
@@ -28,6 +32,7 @@ export interface TxHistoryItemProps {
 export function TxHistoryItem({
   icon,
   imageUri,
+  fallback,
   title,
   value,
   unit,
@@ -42,7 +47,7 @@ export function TxHistoryItem({
         className,
       )}
     >
-      <Tile icon={icon} imageUri={imageUri} />
+      <Tile icon={icon} imageUri={imageUri} fallback={fallback} />
 
       <div className="zd:flex zd:min-w-0 zd:flex-1 zd:flex-col zd:gap-2">
         <div className="zd:flex zd:w-full zd:items-center zd:justify-between zd:gap-2">
@@ -82,27 +87,39 @@ export function TxHistoryItem({
   )
 }
 
-/** The asset image with the operation as a badge, or the operation alone. */
+/** An asset: its image or its fallback, with the operation as a badge. No
+ * asset: the operation glyph alone. */
 function Tile({
   icon,
   imageUri,
+  fallback,
 }: {
   icon: IconName
   imageUri: string | undefined
+  fallback: AssetFallback | undefined
 }) {
   const [failed, setFailed] = useState(false)
   const image = imageUri && !failed ? imageUri : undefined
+  const asset = image ? (
+    <img
+      src={image}
+      alt=""
+      aria-hidden
+      onError={() => setFailed(true)}
+      className="zd:size-8 zd:rounded-full zd:object-cover"
+    />
+  ) : (
+    fallback && (
+      <span className="zd:flex zd:size-8 zd:items-center zd:justify-center zd:rounded-full zd:bg-neutral-secondary">
+        <AssetFallbackMark fallback={fallback} />
+      </span>
+    )
+  )
   return (
     <div className="zd:relative zd:flex zd:size-11 zd:shrink-0 zd:items-center zd:justify-center zd:rounded-xl zd:bg-bright-primary">
-      {image ? (
+      {asset ? (
         <>
-          <img
-            src={image}
-            alt=""
-            aria-hidden
-            onError={() => setFailed(true)}
-            className="zd:size-8 zd:rounded-full zd:object-cover"
-          />
+          {asset}
           <span className="zd:absolute zd:-right-1 zd:-bottom-1 zd:flex zd:size-5 zd:items-center zd:justify-center zd:rounded-full zd:bg-bright-primary zd:shadow-sm">
             <Icon name={icon} className="zd:size-3" />
           </span>

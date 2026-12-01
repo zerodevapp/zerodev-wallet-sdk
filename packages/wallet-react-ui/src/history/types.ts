@@ -3,11 +3,13 @@ import type {
   TransactionHistoryChain,
   TransactionHistoryTransaction,
 } from '@zerodev/wallet-data'
+import type { AssetFallback } from './utils/toTxHistoryEntry'
 
 export type TxHistoryStatus = 'Pending' | 'Success' | 'Failed' | 'Unknown'
 
 export interface TxHistoryEntry {
   id: string
+  /** The operation glyph: the tile when the row has no asset, a badge otherwise. */
   icon: IconName
   title: string
   /** Absent when the transaction moved no asset (deploy, execute, unparsed). */
@@ -17,6 +19,8 @@ export interface TxHistoryEntry {
   unit?: string
   /** The asset's image, shown in place of the operation glyph. */
   imageUri?: string
+  /** Stands in for `imageUri` when it is absent or fails to load. */
+  fallback?: AssetFallback
   chain: Pick<TransactionHistoryChain, 'name' | 'iconUri'>
   status: TxHistoryStatus
   timestampMs: number

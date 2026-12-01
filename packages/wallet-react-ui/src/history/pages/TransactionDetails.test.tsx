@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   approveUnlimitedTx,
   deployTx,
+  ETH,
   failedTx,
   NFT_ADDRESS,
   nftMintTx,
@@ -114,6 +115,34 @@ describe('TransactionDetails', () => {
     expect(screen.getByText('?')).toBeDefined()
     expect(screen.getByText('0x1c7d...7238')).toBeDefined()
     expect(screen.getByText('25 Unknown token')).toBeDefined()
+  })
+
+  it('draws the glyph, not initials, in the hero of an NFT without an image', () => {
+    const { container } = render(
+      <TransactionDetails
+        transaction={{
+          ...nftMintTx,
+          nft: { address: NFT_ADDRESS, tokenId: '9950', name: '#9950 NFT' },
+        }}
+      />,
+    )
+    expect(screen.queryByText('#N')).toBeNull()
+    expect(
+      container.querySelector('.zd\\:pt-7 .zd\\:inset-0')?.childElementCount,
+    ).toBe(1)
+  })
+
+  it('draws the same fallback in the side cards as in the hero', () => {
+    const { imageUri: _e, ...eth } = ETH
+    const { imageUri: _u, ...usdc } = USDC
+    render(
+      <TransactionDetails
+        transaction={{ ...swapTx, token: eth, destToken: usdc }}
+      />,
+    )
+    // USDC is the headline: once in the hero, once in its card.
+    expect(screen.getAllByText('USD')).toHaveLength(2)
+    expect(screen.getAllByText('ETH')).toHaveLength(1)
   })
 
   it('renders an allowance without a USD line', () => {
