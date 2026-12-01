@@ -95,10 +95,14 @@ export const swapTx = transaction(3, {
   },
 })
 
+/** The contract of the hand-written NFTs below. */
+export const NFT_ADDRESS = '0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d'
+
 export const nftMintTx = transaction(4, {
   operation: 'mint',
   status: 'success',
   nft: {
+    address: NFT_ADDRESS,
     tokenId: '42',
     name: 'ZeroDev Pass',
     imageUri: 'https://cdn.zerion.io/nft/42.png',
@@ -154,6 +158,7 @@ export const paidMintTx = transaction(15, {
   token: ETH,
   quantity: quantity(0.5, 18),
   destNft: {
+    address: NFT_ADDRESS,
     tokenId: '0',
     name: 'Bonfires NFT',
     imageUri: 'https://cdn.zerion.io/nft/bonfires.png',
@@ -165,7 +170,7 @@ export const paidMintTx = transaction(15, {
 export const nftSwapTx = transaction(16, {
   operation: 'swap',
   status: 'success',
-  nft: { tokenId: '17909', name: 'Credit #17909' },
+  nft: { address: NFT_ADDRESS, tokenId: '17909', name: 'Credit #17909' },
   quantity: quantity(1, 0),
   destToken: ETH,
   destQuantity: quantity(0.027, 18),
