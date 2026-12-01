@@ -1,4 +1,4 @@
-import type { Config, Connector } from '@wagmi/core'
+import { type Config, getAccount } from '@wagmi/core'
 import {
   type DataApiChainId,
   type TransactionHistoryResponse,
@@ -6,20 +6,23 @@ import {
 } from '@zerodev/data-api-contract'
 import type { DataApiEnvironment } from '@zerodev/data-api-stamp'
 import {
-  getZeroDevConnector,
   getZeroDevStore,
   getZeroDevWallet,
   NotAuthenticatedError,
 } from '@zerodev/wallet-react'
+import { isEmbeddedWallet, UnsupportedWalletError } from '../embeddedWallet.js'
 import { InvalidDataApiResponseError } from '../errors.js'
 import { requestDataApiGet } from '../transport/requestDataApi.js'
 
 const TRANSACTION_HISTORY_PATH = '/v1/me/transaction-history'
 
 /**
- * Fetch one page for the account that the connector exposes to the dapp
- * (Kernel in 4337 mode, EOA in 7702/EOA mode). That account is also the
- * signed `X-Wallet-Address` header.
+ * Fetch one page for the ZeroDev embedded wallet: the account its connector
+ * exposes to the dapp (Kernel in 4337 mode, EOA in 7702/EOA mode). That
+ * account is also the signed `X-Wallet-Address` header.
+ *
+ * There is no address parameter. With any other wallet connected this throws
+ * `UnsupportedWalletError` before it reads the session or sends a request.
  */
 export async function getTransactionHistory(
   config: Config,
@@ -28,8 +31,11 @@ export async function getTransactionHistory(
   const { chainIds } = parameters
   if (chainIds?.length === 0) throw new TypeError('chainIds must not be empty')
 
-  const connector = parameters.connector ?? getZeroDevConnector(config)
-  if (connector.id !== 'zerodev-wallet') throw new NotAuthenticatedError()
+  // The connected wallet, not the configured one: a user who switched to
+  // another wallet can still have a live ZeroDev session.
+  const { connector } = getAccount(config)
+  if (!connector) throw new NotAuthenticatedError()
+  if (!isEmbeddedWallet(connector)) throw new UnsupportedWalletError()
 
   const accounts = await connector.getAccounts()
   if (!accounts[0]) throw new NotAuthenticatedError()
@@ -63,7 +69,6 @@ export declare namespace getTransactionHistory {
   type Parameters = {
     baseUrl: string
     chainIds?: readonly DataApiChainId[]
-    connector?: Connector
     environment?: DataApiEnvironment
     signal?: AbortSignal
   } & (

@@ -21,6 +21,7 @@ import {
   useAccount,
   useConfig,
 } from 'wagmi'
+import { isEmbeddedWallet, UnsupportedWalletError } from '../embeddedWallet.js'
 import { getTransactionHistory } from './getTransactionHistory.js'
 import {
   isQuotaExhaustedError,
@@ -60,14 +61,16 @@ export function useTransactionHistory<
   // deprecated compatibility alias, so useAccount supports both peer majors.
   const account = useAccount({ config })
   const environment = parameters.environment ?? 'mainnet'
-  const connector =
-    account.connector?.id === 'zerodev-wallet' ? account.connector : undefined
+  const embedded = isEmbeddedWallet(account.connector)
+  // History needs the ZeroDev embedded wallet. Any other wallet has none,
+  // and wagmi knows the connector before it has finished reconnecting.
+  const unsupportedWallet = account.connector !== undefined && !embedded
   const accountReady =
     account.status === 'connected' && account.address !== undefined
   const queryClient = useQueryClient()
   const queryKey = transactionHistoryQueryKey({
     baseUrl,
-    walletAddress: connector && accountReady ? account.address : null,
+    walletAddress: embedded && accountReady ? account.address : null,
     environment,
     chainIds,
   })
@@ -91,10 +94,10 @@ export function useTransactionHistory<
     queryKey,
     initialPageParam: null,
     queryFn: ({ pageParam, signal }) => {
-      if (!connector) throw new NotAuthenticatedError()
+      if (unsupportedWallet) throw new UnsupportedWalletError()
+      if (!embedded) throw new NotAuthenticatedError()
       return getTransactionHistory(config, {
         baseUrl,
-        connector,
         environment,
         ...(chainIds === undefined ? {} : { chainIds }),
         ...(pageParam === null
@@ -104,7 +107,7 @@ export function useTransactionHistory<
       })
     },
     getNextPageParam: (lastPage) => lastPage.next ?? undefined,
-    enabled: Boolean(connector) && accountReady && (query?.enabled ?? true),
+    enabled: embedded && accountReady && (query?.enabled ?? true),
     // TanStack's default of 0 refetches every loaded page on mount, focus and
     // reconnect.
     staleTime: query?.staleTime ?? 30_000,
@@ -129,6 +132,7 @@ export function useTransactionHistory<
 
   const waitForTransaction = useCallback(
     async (txHash: string) => {
+      if (unsupportedWallet) return false
       const hash = txHash.toLowerCase()
       const cached = queryClient.getQueryData<QueryData>(latestQueryKey.current)
       if (hasTransaction(cached, hash)) return true
@@ -147,12 +151,16 @@ export function useTransactionHistory<
       }
       return false
     },
-    [queryClient, refresh],
+    [queryClient, refresh, unsupportedWallet],
   )
 
   // Spreading `result` would read every tracked property and subscribe the
   // component to all of them.
-  return Object.assign(result, { refresh, waitForTransaction })
+  return Object.assign(result, {
+    refresh,
+    waitForTransaction,
+    unsupportedWallet,
+  })
 }
 
 function hasTransaction(data: QueryData | undefined, hash: string): boolean {
@@ -211,5 +219,10 @@ export declare namespace useTransactionHistory {
      * on timeout, unmount, or a spent monthly budget.
      */
     waitForTransaction: (txHash: string) => Promise<boolean>
+    /**
+     * `true` when a wallet other than the ZeroDev embedded wallet is connected.
+     * History exists only for the embedded wallet, so nothing is fetched.
+     */
+    unsupportedWallet: boolean
   }
 }
