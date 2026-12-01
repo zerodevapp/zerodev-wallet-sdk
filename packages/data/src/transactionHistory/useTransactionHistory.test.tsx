@@ -108,9 +108,11 @@ describe('useTransactionHistory', () => {
 
     expect(h.getTransactionHistory.mock.calls[0]?.[1]).toMatchObject({
       baseUrl,
-      connector,
       environment: 'mainnet',
     })
+    expect(h.getTransactionHistory.mock.calls[0]?.[1]).not.toHaveProperty(
+      'connector',
+    )
     expect(h.getTransactionHistory.mock.calls[0]?.[1].next).toBeUndefined()
     expect(h.getTransactionHistory.mock.calls[0]?.[1].signal).toBeInstanceOf(
       AbortSignal,
@@ -171,19 +173,79 @@ describe('useTransactionHistory', () => {
     })
   })
 
-  it('does not query when another connector is active', () => {
+  it('sends nothing for another wallet, whatever the caller does', async () => {
     h.useAccount.mockReturnValue({
       status: 'connected',
       address: '0x2222222222222222222222222222222222222222',
-      connector: { id: 'other-wallet' },
+      connector: { id: 'io.metamask' },
+    })
+
+    const { result } = renderHook(
+      () => useTransactionHistory({ baseUrl, query: { enabled: true } }),
+      { wrapper: wrapper() },
+    )
+
+    expect(result.current.unsupportedWallet).toBe(true)
+    expect(result.current.status).toBe('pending')
+    expect(result.current.fetchStatus).toBe('idle')
+
+    await act(async () => {
+      expect(await result.current.waitForTransaction('0xabc')).toBe(false)
+    })
+    expect(result.current.status).toBe('pending')
+
+    // A refetch ignores `enabled` and runs the query function, which refuses
+    // before it calls getTransactionHistory.
+    await act(async () => {
+      await result.current.refetch()
+      await result.current.refresh()
+      await result.current.fetchNextPage()
+    })
+    await waitFor(() => expect(result.current.status).toBe('error'))
+    expect(result.current.error?.name).toBe('UnsupportedWalletError')
+
+    expect(h.getTransactionHistory).not.toHaveBeenCalled()
+    expect(result.current.unsupportedWallet).toBe(true)
+  })
+
+  it('keeps refresh and waitForTransaction stable across renders', () => {
+    const { result, rerender } = renderHook(
+      () => useTransactionHistory({ baseUrl }),
+      { wrapper: wrapper() },
+    )
+    const { refresh, waitForTransaction } = result.current
+
+    rerender()
+
+    expect(result.current.refresh).toBe(refresh)
+    expect(result.current.waitForTransaction).toBe(waitForTransaction)
+  })
+
+  it('reports another wallet while wagmi is still reconnecting', () => {
+    h.useAccount.mockReturnValue({
+      status: 'reconnecting',
+      address: undefined,
+      connector: { id: 'io.metamask' },
     })
 
     const { result } = renderHook(() => useTransactionHistory({ baseUrl }), {
       wrapper: wrapper(),
     })
 
-    expect(result.current.fetchStatus).toBe('idle')
-    expect(h.getTransactionHistory).not.toHaveBeenCalled()
+    expect(result.current.unsupportedWallet).toBe(true)
+  })
+
+  it.each([
+    ['the embedded wallet', { status: 'connected', connector }],
+    ['no wallet', { status: 'disconnected', connector: undefined }],
+  ])('does not report %s as unsupported', (_name, account) => {
+    h.useAccount.mockReturnValue({ address: undefined, ...account })
+
+    const { result } = renderHook(() => useTransactionHistory({ baseUrl }), {
+      wrapper: wrapper(),
+    })
+
+    expect(result.current.unsupportedWallet).toBe(false)
   })
 
   it('defaults staleTime to 30s', () => {
