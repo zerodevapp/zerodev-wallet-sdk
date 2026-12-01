@@ -24,6 +24,7 @@ export function History({ feed, onSelectEntry }: HistoryProps) {
         className="zd:flex zd:w-full zd:flex-1 zd:min-h-0 zd:flex-col zd:gap-1 zd:overflow-y-auto zd:rounded-2xl zd:p-2"
       >
         {feed.status === 'loading' && <Skeletons />}
+        {feed.status === 'unsupported' && <UnsupportedState />}
         {feed.status === 'error' && (
           <ErrorState error={feed.error} onRetry={feed.retry} />
         )}
@@ -85,6 +86,20 @@ function Skeletons() {
       <TxHistoryItemSkeleton />
       <TxHistoryItemSkeleton />
     </output>
+  )
+}
+
+const UNSUPPORTED_COPY =
+  'Transaction history is available for ZeroDev wallets only.'
+
+/** No Try again button: retrying cannot help. */
+function UnsupportedState() {
+  return (
+    <div className="zd:flex zd:flex-1 zd:items-center zd:justify-center zd:py-8">
+      <Text className="zd:text-center zd:text-neutral-tertiary">
+        {UNSUPPORTED_COPY}
+      </Text>
+    </div>
   )
 }
 

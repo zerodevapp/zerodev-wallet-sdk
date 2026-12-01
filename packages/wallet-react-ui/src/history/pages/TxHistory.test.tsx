@@ -20,6 +20,7 @@ interface QueryStub {
   isFetchNextPageError?: boolean
   isRefetching?: boolean
   isRefetchError?: boolean
+  unsupportedWallet?: boolean
 }
 
 const refetch = vi.fn()
@@ -36,6 +37,7 @@ function mockQuery(query: QueryStub) {
     isFetchNextPageError: false,
     isRefetching: false,
     isRefetchError: false,
+    unsupportedWallet: false,
     ...query,
   } as unknown as HistoryQuery)
 }
@@ -70,6 +72,28 @@ describe('TxHistory', () => {
     mockQuery({ status: 'pending' })
     render(<TxHistory dataApi={dataApi} onClose={() => {}} />)
     expect(screen.getByLabelText('Loading transactions')).toBeDefined()
+  })
+
+  const UNSUPPORTED =
+    'Transaction history is available for ZeroDev wallets only.'
+
+  it('says history is unavailable for another wallet, with no skeleton', () => {
+    mockQuery({ status: 'pending', unsupportedWallet: true })
+    render(<TxHistory dataApi={dataApi} onClose={() => {}} />)
+    expect(screen.getByText(UNSUPPORTED)).toBeDefined()
+    expect(screen.queryByLabelText('Loading transactions')).toBeNull()
+  })
+
+  it('keeps saying so after a refetch has put the query in error', () => {
+    mockQuery({
+      status: 'error',
+      error: new Error('UnsupportedWalletError'),
+      unsupportedWallet: true,
+    })
+    render(<TxHistory dataApi={dataApi} onClose={() => {}} />)
+    expect(screen.getByText(UNSUPPORTED)).toBeDefined()
+    expect(screen.queryByText('Try again')).toBeNull()
+    expect(screen.queryByText(/Couldn't load/)).toBeNull()
   })
 
   it('shows the error and retries through refetch', () => {
