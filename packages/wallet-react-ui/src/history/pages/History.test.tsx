@@ -35,6 +35,17 @@ describe('History', () => {
     expect(screen.getAllByTestId('tx-history-item-skeleton')).toHaveLength(4)
   })
 
+  it('says history is for ZeroDev wallets only, with no retry or refresh', () => {
+    render(<History feed={{ status: 'unsupported' }} />)
+    expect(
+      screen.getByText(
+        'Transaction history is available for ZeroDev wallets only.',
+      ),
+    ).toBeDefined()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByLabelText('Loading transactions')).toBeNull()
+  })
+
   it('renders the error message with a retry button', () => {
     const retry = vi.fn()
     render(
