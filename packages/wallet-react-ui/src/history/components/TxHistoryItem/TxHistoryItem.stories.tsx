@@ -73,14 +73,37 @@ export const BrokenAssetImage: Story = {
     value: '25 USDC',
     unit: 'USDC',
     imageUri: 'https://example.invalid/missing.png',
+    fallback: { text: 'USD' },
+  },
+}
+
+/** A token without an image: its initials, with the operation as a badge. */
+export const TokenWithoutImage: Story = {
+  args: {
+    icon: 'stars',
+    title: 'Minted TST',
+    value: '500 TST',
+    unit: 'TST',
+    fallback: { text: 'TST' },
+  },
+}
+
+/** An NFT without an image: the image glyph, with the operation as a badge. */
+export const NftWithoutImage: Story = {
+  args: {
+    icon: 'stars',
+    title: 'Minted NFT',
+    value: '#9950 NFT',
+    fallback: { icon: 'imageFill' },
   },
 }
 
 export const ReceivedNft: Story = {
   args: {
-    icon: 'imageFill',
+    icon: 'circleArrowDown',
     title: 'Received NFT',
     value: 'Bored Ape Yacht Club',
+    fallback: { icon: 'imageFill' },
   },
 }
 

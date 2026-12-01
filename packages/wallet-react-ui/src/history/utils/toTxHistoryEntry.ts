@@ -174,6 +174,12 @@ export function headlineSide(sides: AssetSides): AssetSide | undefined {
   return sides.to ?? sides.from
 }
 
+/** What stands in for an asset's image: initials for a token, a glyph for
+ * an NFT or a collection, whose names make noisy initials ("#9950 NFT"). */
+export type AssetFallback = { text: string } | { icon: IconName }
+
+const NFT_FALLBACK: AssetFallback = { icon: 'imageFill' }
+
 export interface SideText {
   /** The row value and the hero headline. */
   text: string
@@ -185,8 +191,8 @@ export interface SideText {
   /** Set only for a plain token amount with a known price. */
   usd?: number
   imageUri?: string
-  /** Text standing in for the image when there is none. */
-  fallback: string
+  /** Stands in for the image when there is none or it fails to load. */
+  fallback: AssetFallback
 }
 
 /** Undefined when the side has nothing to show: a token without a quantity
@@ -207,7 +213,7 @@ export function describeSide(
         text: `${name}${count}`,
         ...(side.nft.name && { detail: tokenId }),
         ...(side.nft.imageUri && { imageUri: side.nft.imageUri }),
-        fallback: initials(side.nft.name ?? 'NFT'),
+        fallback: NFT_FALLBACK,
       }
     }
     case 'collection':
@@ -217,13 +223,13 @@ export function describeSide(
         ...(side.collection.imageUri && {
           imageUri: side.collection.imageUri,
         }),
-        fallback: initials(side.collection.name),
+        fallback: NFT_FALLBACK,
       }
     case 'token': {
       if (!side.quantity) return undefined
       const image = side.token.imageUri && { imageUri: side.token.imageUri }
       const unit = tokenUnit(side.token)
-      const fallback = initials(side.token.symbol ?? '?')
+      const fallback = { text: initials(side.token.symbol ?? '?') }
       if (ALLOWANCE_OPERATIONS.has(operation)) {
         return {
           text: formatAllowance(side.quantity, side.token),
@@ -290,12 +296,12 @@ export function toTxHistoryEntry(
   const described = headline && describeSide(headline, item.operation)
   return {
     id: item.id,
-    icon:
-      headline?.kind === 'nft' ? 'imageFill' : OPERATION[item.operation].icon,
+    icon: OPERATION[item.operation].icon,
     title: title(item, sides),
     ...(described && { value: described.text }),
     ...(described?.unit && { unit: described.unit }),
     ...(described?.imageUri && { imageUri: described.imageUri }),
+    ...(described && { fallback: described.fallback }),
     chain: item.chain,
     status: TX_HISTORY_STATUS[item.status],
     timestampMs: item.timestamp * 1000,

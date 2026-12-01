@@ -17,6 +17,7 @@ import type {
   TransactionHistoryTransaction,
 } from '@zerodev/wallet-data'
 import { shortenHex } from '../../shared/utils/common'
+import { AssetFallbackMark } from '../components/AssetFallback'
 import { TX_HISTORY_STATUS_COLOR } from '../components/TxHistoryItem'
 import { formatDateTime, formatUsd } from '../utils/format'
 import {
@@ -130,21 +131,14 @@ type Hero = Pick<
 >
 
 /** The headline card: the token id under an NFT's name, the USD value under
- * a token amount, initials in the tile when the asset has no image. */
+ * a token amount, the asset's fallback in the tile when it has no image. */
 function heroProps(side: SideText): Hero {
   const secondary = secondaryLine(side)
   return {
     primaryValue: side.text,
     ...(secondary && { secondaryValue: secondary }),
-    ...(side.imageUri
-      ? { tokenLogoUrl: side.imageUri }
-      : {
-          tokenFallback: (
-            <Text className="zd:text-body1 zd:text-neutral-primary">
-              {side.fallback}
-            </Text>
-          ),
-        }),
+    ...(side.imageUri && { tokenLogoUrl: side.imageUri }),
+    tokenFallback: <AssetFallbackMark fallback={side.fallback} />,
   }
 }
 
@@ -196,6 +190,7 @@ function SideCard({
         imageSource: side.imageUri,
         imageStyle: 'filled' as const,
       })}
+      imageFallback={<AssetFallbackMark fallback={side.fallback} />}
       {...(chainIconUri && { chainIconUrl: chainIconUri })}
     />
   )
