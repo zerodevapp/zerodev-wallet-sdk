@@ -1,5 +1,5 @@
 import type { TransactionHistoryItem } from '@zerodev/wallet-data'
-import { quantity } from '../fixtures'
+import { NFT_ADDRESS, quantity } from '../fixtures'
 import { DAY, eth, middayOf, token, tx, usdc } from './builders'
 
 /*
@@ -66,6 +66,7 @@ export function formatting(nowMs: number) {
         operation: 'mint',
         status: 'success',
         nft: {
+          address: NFT_ADDRESS,
           tokenId: '4096',
           name: 'The Extraordinarily Long Name Of A Generative Art Collection #4096',
         },
