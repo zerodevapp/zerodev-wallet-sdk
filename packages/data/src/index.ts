@@ -2,6 +2,7 @@ export type {
   DataApiChainId,
   DataApiErrorResponse,
   GetTransactionHistoryQuery,
+  TransactionHistoryApproval,
   TransactionHistoryChain,
   TransactionHistoryCollection,
   TransactionHistoryFee,
@@ -14,6 +15,7 @@ export type {
   TransactionHistoryStatus,
   TransactionHistoryToken,
   TransactionHistoryTransaction,
+  TransactionHistoryTransfer,
   UnparsedTransactionHistoryItem,
 } from '@zerodev/data-api-contract'
 export { DATA_API_CHAIN_IDS } from '@zerodev/data-api-contract'
