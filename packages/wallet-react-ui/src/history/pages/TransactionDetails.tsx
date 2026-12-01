@@ -20,6 +20,7 @@ import { shortenHex } from '../../shared/utils/common'
 import { AssetFallbackMark } from '../components/AssetFallback'
 import { TX_HISTORY_STATUS_COLOR } from '../components/TxHistoryItem'
 import { formatDateTime, formatUsd } from '../utils/format'
+import { type MovementLine, movementLines } from '../utils/movementLines'
 import {
   assetSides,
   describeSide,
@@ -45,6 +46,9 @@ export function TransactionDetails({
   const from = sides.from && describeSide(sides.from, tx.operation)
   const to = sides.to && describeSide(sides.to, tx.operation)
   const pair = from && to ? { from, to } : undefined
+  const movements = movementLines(tx)
+  // One movement is a row in the details table. Several get their own section.
+  const [onlyMovement] = movements.length === 1 ? movements : []
   const unnamedToken =
     headline?.kind === 'token' && !headline.token.symbol
       ? headline.token
@@ -78,10 +82,38 @@ export function TransactionDetails({
         />
       )}
 
+      {movements.length > 1 && (
+        <Section title="Transfers">
+          {movements.map((movement) => (
+            <DataRow
+              key={movement.id}
+              label={movement.text}
+              value={
+                movement.address && (
+                  <span className="zd:text-body3 zd:text-neutral-primary">
+                    {`${PREPOSITION[movement.role]} ${shortenHex(movement.address)}`}
+                  </span>
+                )
+              }
+            />
+          ))}
+        </Section>
+      )}
+
       <Section title="Transaction details">
         <DataRow label="Network" value={<ChainValue chain={tx.chain} />} />
         <DataRow label="Date" value={formatDateTime(tx.timestamp * 1000)} />
         <DataRow label="Status" value={<StatusText status={tx.status} />} />
+        {onlyMovement?.address && (
+          <DataRow
+            label={onlyMovement.role}
+            value={
+              <span className="zd:text-body3 zd:text-neutral-primary">
+                {shortenHex(onlyMovement.address)}
+              </span>
+            }
+          />
+        )}
         {unnamedToken?.address && (
           <DataRow
             label="Token"
@@ -123,6 +155,14 @@ export function TransactionDetails({
       </Section>
     </div>
   )
+}
+
+/** "−3 USDC to 0xc96d...907e", "Approved 5 USDC to 0x6a00...1068". */
+const PREPOSITION: Record<MovementLine['role'], string> = {
+  To: 'to',
+  From: 'from',
+  Spender: 'to',
+  Operator: 'to',
 }
 
 type Hero = Pick<
