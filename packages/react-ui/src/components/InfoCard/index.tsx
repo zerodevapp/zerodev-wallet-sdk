@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { cn } from '../../utils/common'
 import { Text } from '../Text'
 import { Wrapper } from '../Wrapper'
@@ -11,6 +11,9 @@ export interface InfoCardProps {
   title: string
   subtitle?: string
   imageSource?: string
+  /** Drawn in the image tile when `imageSource` is absent or fails to load:
+   * initials, an icon. */
+  imageFallback?: ReactNode
   /** Optional small chain-badge overlay on the token icon (bottom-right).
    * Follows the same pattern as `TxnItem`'s pair-mark. */
   chainIconUrl?: string
@@ -23,6 +26,7 @@ export function InfoCard({
   title,
   subtitle,
   imageSource,
+  imageFallback,
   chainIconUrl,
   imageStyle = 'contained',
   rightElement,
@@ -36,9 +40,10 @@ export function InfoCard({
       )}
     >
       <div className="zd:gap-2 zd:flex zd:min-w-0 zd:flex-row zd:items-center zd:h-[52px]">
-        {imageSource || chainIconUrl ? (
+        {imageSource || imageFallback || chainIconUrl ? (
           <IconWithBadge
             imageStyle={imageStyle}
+            imageFallback={imageFallback}
             {...(imageSource && { imageSource })}
             {...(chainIconUrl && { chainIconUrl })}
           />
@@ -59,13 +64,22 @@ export function InfoCard({
 
 function IconWithBadge({
   imageSource,
+  imageFallback,
   chainIconUrl,
   imageStyle,
 }: {
   imageSource?: string
+  imageFallback: ReactNode
   chainIconUrl?: string
   imageStyle: InfoCardImageStyle
 }) {
+  const [failed, setFailed] = useState(false)
+  const image = imageSource && !failed ? imageSource : undefined
+  const fallback = !image && imageFallback && (
+    <span className="zd:absolute zd:inset-0 zd:flex zd:items-center zd:justify-center">
+      {imageFallback}
+    </span>
+  )
   return (
     <div className="zd:relative zd:size-11 zd:shrink-0">
       {imageStyle === 'contained' ? (
@@ -75,23 +89,30 @@ function IconWithBadge({
             'zd:shadow-[inset_0_3px_4px_0_rgba(0,0,0,0.02),inset_0_-4px_4px_0_rgba(255,255,255,0.1)]',
           )}
         >
-          {imageSource && (
+          {image && (
             <div className="zd:absolute zd:top-1/2 zd:left-1/2 zd:size-8.5 zd:-translate-x-1/2 zd:-translate-y-1/2 zd:overflow-hidden zd:rounded-full zd:bg-inverse-hover">
               <img
-                src={imageSource}
+                src={image}
                 alt=""
+                onError={() => setFailed(true)}
                 className="zd:size-full zd:object-contain"
               />
             </div>
           )}
+          {fallback}
         </div>
+      ) : image ? (
+        <img
+          src={image}
+          alt=""
+          onError={() => setFailed(true)}
+          className="zd:size-full zd:rounded-xl"
+        />
       ) : (
-        imageSource && (
-          <img
-            src={imageSource}
-            alt=""
-            className="zd:size-full zd:rounded-xl"
-          />
+        fallback && (
+          <div className="zd:size-full zd:rounded-xl zd:bg-bright-secondary">
+            {fallback}
+          </div>
         )
       )}
       {chainIconUrl && (

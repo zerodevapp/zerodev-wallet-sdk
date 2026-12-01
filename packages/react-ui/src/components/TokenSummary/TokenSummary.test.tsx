@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { TokenSummary } from './index'
@@ -56,6 +56,21 @@ describe('TokenSummary badge and secondary line', () => {
       />,
     )
     expect(screen.queryByText('USD')).toBeNull()
+  })
+
+  it('switches to the fallback when the logo fails to load', () => {
+    const { container } = render(
+      <TokenSummary
+        primaryValue="5 USDC"
+        tokenLogoUrl="https://x/broken.png"
+        tokenFallback="USD"
+      />,
+    )
+    fireEvent.error(
+      container.querySelector('img[src="https://x/broken.png"]') as Element,
+    )
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByText('USD')).toBeDefined()
   })
 
   it('omits the secondary line when not provided', () => {

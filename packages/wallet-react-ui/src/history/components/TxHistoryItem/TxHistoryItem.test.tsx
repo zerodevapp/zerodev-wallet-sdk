@@ -82,13 +82,52 @@ describe('TxHistoryItem', () => {
       ).toBeDefined()
     })
 
-    it('falls back to the operation glyph when the image fails to load', () => {
+    it('falls back to the operation glyph when the image fails and there is no fallback', () => {
       const { container } = render(
         <TxHistoryItem {...baseProps} imageUri="https://x/broken.png" />,
       )
       const img = container.querySelector('img[src="https://x/broken.png"]')
       fireEvent.error(img as Element)
       expect(container.querySelector('img')).toBeNull()
+      expect(
+        screen.getByTestId('icon-arrowSwapHorizontalOutline'),
+      ).toBeDefined()
+    })
+
+    it('draws a token fallback with the operation as a badge', () => {
+      render(<TxHistoryItem {...baseProps} fallback={{ text: 'TST' }} />)
+      expect(screen.getByText('TST')).toBeDefined()
+      expect(
+        screen.getByTestId('icon-arrowSwapHorizontalOutline'),
+      ).toBeDefined()
+    })
+
+    it('draws an NFT fallback glyph with the operation as a badge', () => {
+      render(
+        <TxHistoryItem
+          {...baseProps}
+          icon="stars"
+          fallback={{ icon: 'imageFill' }}
+        />,
+      )
+      expect(screen.getByTestId('icon-imageFill')).toBeDefined()
+      expect(screen.getByTestId('icon-stars')).toBeDefined()
+    })
+
+    it('switches to the fallback when the image fails to load', () => {
+      const { container } = render(
+        <TxHistoryItem
+          {...baseProps}
+          imageUri="https://x/broken.png"
+          fallback={{ text: 'TST' }}
+        />,
+      )
+      expect(screen.queryByText('TST')).toBeNull()
+      fireEvent.error(
+        container.querySelector('img[src="https://x/broken.png"]') as Element,
+      )
+      expect(container.querySelector('img')).toBeNull()
+      expect(screen.getByText('TST')).toBeDefined()
       expect(
         screen.getByTestId('icon-arrowSwapHorizontalOutline'),
       ).toBeDefined()

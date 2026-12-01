@@ -131,10 +131,19 @@ describe('toTxHistoryEntry', () => {
     expect(entry?.value).toBe('1 ETH')
   })
 
-  it('renders an NFT with the image icon and its name as the value', () => {
+  it('gives a token its initials as the fallback', () => {
+    expect(toTxHistoryEntry(sendTx)?.fallback).toEqual({ text: 'USD' })
+  })
+
+  it('gives a row without an asset no fallback', () => {
+    expect(toTxHistoryEntry(deployTx)).not.toHaveProperty('fallback')
+  })
+
+  it('renders an NFT with the operation icon, a glyph fallback and its name', () => {
     const entry = toTxHistoryEntry(nftMintTx)
     expect(entry).toMatchObject({
-      icon: 'imageFill',
+      icon: 'stars',
+      fallback: { icon: 'imageFill' },
       title: 'Minted NFT',
       value: 'ZeroDev Pass',
     })
@@ -174,7 +183,8 @@ describe('toTxHistoryEntry', () => {
 
   it('headlines a paid mint with the NFT that came in', () => {
     expect(toTxHistoryEntry(paidMintTx)).toMatchObject({
-      icon: 'imageFill',
+      icon: 'stars',
+      fallback: { icon: 'imageFill' },
       title: 'Minted NFT',
       value: 'Bonfires NFT ×5',
     })
