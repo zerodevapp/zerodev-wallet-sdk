@@ -1,6 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import type { TransactionHistoryTransaction } from '@zerodev/wallet-data'
+import { TRANSACTION_HISTORY_TRANSACTION_FIXTURES as FIXTURES } from '@zerodev/wallet-data/fixtures'
 import { afterEach, describe, expect, it } from 'vitest'
+import { shortenHex } from '../../shared/utils/common'
 import {
   approveUnlimitedTx,
   deployTx,
@@ -143,6 +145,55 @@ describe('TransactionDetails', () => {
     // USDC is the headline: once in the hero, once in its card.
     expect(screen.getAllByText('USD')).toHaveLength(2)
     expect(screen.getAllByText('ETH')).toHaveLength(1)
+  })
+
+  describe('transfers and approvals', () => {
+    it('lists every transfer and approval when there are several', () => {
+      render(<TransactionDetails transaction={FIXTURES.execute} />)
+      expect(screen.getByText('Transfers')).toBeDefined()
+      expect(screen.getByText(/^−.* USDT0$/)).toBeDefined()
+      expect(screen.getByText(/^\+.* ETH$/)).toBeDefined()
+      expect(screen.getByText(/^Approved .* USDT0$/)).toBeDefined()
+      expect(screen.getByText('Revoked USDT0')).toBeDefined()
+      expect(screen.getByText('from 0x6a00...1068')).toBeDefined()
+      expect(screen.getAllByText('to 0x6a00...1068')).toHaveLength(2)
+    })
+
+    it('lists both recipients of a batch', () => {
+      render(<TransactionDetails transaction={FIXTURES.batchSend} />)
+      const [first, second] = FIXTURES.batchSend.transfers ?? []
+      expect(screen.getByText('Transfers')).toBeDefined()
+      expect(screen.getAllByText('−0.0005 ETH')).toHaveLength(2)
+      for (const transfer of [first, second]) {
+        expect(
+          screen.getByText(`to ${shortenHex(transfer?.counterparty ?? '')}`),
+        ).toBeDefined()
+      }
+    })
+
+    it('shows the recipient of a single transfer as a details row', () => {
+      render(<TransactionDetails transaction={FIXTURES.send} />)
+      expect(screen.queryByText('Transfers')).toBeNull()
+      expect(screen.getByText('To')).toBeDefined()
+      expect(
+        screen.getByText(
+          shortenHex(FIXTURES.send.transfers?.[0]?.counterparty ?? ''),
+        ),
+      ).toBeDefined()
+    })
+
+    it('shows the operator of a collection approval', () => {
+      render(<TransactionDetails transaction={FIXTURES.approveCollection} />)
+      expect(screen.queryByText('Transfers')).toBeNull()
+      expect(screen.getByText('Operator')).toBeDefined()
+      expect(screen.getByText('0x1e00...3c71')).toBeDefined()
+    })
+
+    it('shows neither for a transaction without transfers or approvals', () => {
+      render(<TransactionDetails transaction={deployTx} />)
+      expect(screen.queryByText('Transfers')).toBeNull()
+      expect(screen.queryByText('To')).toBeNull()
+    })
   })
 
   it('renders an allowance without a USD line', () => {

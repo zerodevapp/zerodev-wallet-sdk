@@ -29,6 +29,19 @@ export const SwapNftForNft: Story = {
   args: { transaction: GOLDEN.swapNftForNft },
 }
 
+/** An approval, a swap and a revoke in one transaction: four lines under Transfers. */
+export const ApproveSwapRevoke: Story = {
+  args: { transaction: GOLDEN.execute },
+}
+
+/** One token to two addresses. */
+export const BatchSend: Story = { args: { transaction: GOLDEN.batchSend } }
+
+/** Two tokens to one address. */
+export const BatchSendMixed: Story = {
+  args: { transaction: GOLDEN.batchSendMixed },
+}
+
 export const NftMint: Story = { args: { transaction: GOLDEN.mint } }
 
 export const NftMintInQuantity: Story = {
