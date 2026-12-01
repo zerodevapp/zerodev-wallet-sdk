@@ -73,11 +73,11 @@ export const BrokenAssetImage: Story = {
     value: '25 USDC',
     unit: 'USDC',
     imageUri: 'https://example.invalid/missing.png',
-    fallback: { text: 'USD' },
+    fallback: { text: 'USDC' },
   },
 }
 
-/** A token without an image: its initials, with the operation as a badge. */
+/** A token without an image: its symbol, with the operation as a badge. */
 export const TokenWithoutImage: Story = {
   args: {
     icon: 'stars',
@@ -88,6 +88,47 @@ export const TokenWithoutImage: Story = {
   },
 }
 
+/** A symbol too long for the tile is clipped, not shortened. */
+export const LongSymbolWithoutImage: Story = {
+  args: {
+    icon: 'circleArrowDown',
+    title: 'Received iREETpmUSD',
+    value: '12 iREETpmUSD',
+    unit: 'iREETpmUSD',
+    fallback: { text: 'iREETpmUSD' },
+  },
+}
+
+/** Fallback text by symbol length: up to five characters are shown whole,
+ * a shorter symbol larger, and a longer one is cut at the edge. */
+export const SymbolFallbacks: Story = {
+  render: (args) => (
+    <div className="zd:flex zd:flex-col">
+      {['ETH', 'USDC', 'USDT0', 'WBTC', 'stETH', 'iREETpmUSD'].map((symbol) => (
+        <TxHistoryItem
+          key={symbol}
+          {...args}
+          icon="circleArrowDown"
+          title={`Received ${symbol}`}
+          fallback={{ text: symbol }}
+        />
+      ))}
+      {['ETH', 'USDC', 'USDT0', 'iREETpmUSD'].map((symbol) => (
+        <TxHistoryItem
+          key={symbol}
+          {...args}
+          icon="circleArrowDown"
+          title={`Received ${symbol} and NFT`}
+          stack={[
+            { fallback: { text: symbol } },
+            { fallback: { icon: 'imageFill' } },
+          ]}
+        />
+      ))}
+    </div>
+  ),
+}
+
 /** An NFT without an image: the image glyph, with the operation as a badge. */
 export const NftWithoutImage: Story = {
   args: {
@@ -95,6 +136,38 @@ export const NftWithoutImage: Story = {
     title: 'Minted NFT',
     value: '#9950 NFT',
     fallback: { icon: 'imageFill' },
+  },
+}
+
+/** Two assets in one transaction: both in the title and the tile, no value. */
+export const TwoAssets: Story = {
+  args: {
+    icon: 'circleArrowUp',
+    title: 'Sent ETH and USDC',
+    stack: [
+      {
+        imageUri:
+          'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png',
+        fallback: { text: 'ETH' },
+      },
+      {
+        imageUri:
+          'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48/logo.png',
+        fallback: { text: 'USDC' },
+      },
+    ],
+  },
+}
+
+/** Three or more assets, none with an image: a count and two fallbacks. */
+export const ManyAssetsWithoutImages: Story = {
+  args: {
+    icon: 'circleArrowDown',
+    title: 'Received 3 assets',
+    stack: [
+      { fallback: { text: 'USDT0' } },
+      { fallback: { icon: 'imageFill' } },
+    ],
   },
 }
 

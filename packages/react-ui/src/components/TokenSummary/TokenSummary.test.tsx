@@ -73,6 +73,16 @@ describe('TokenSummary badge and secondary line', () => {
     expect(screen.getByText('USD')).toBeDefined()
   })
 
+  it('sizes the headline h1 by default and smaller on request', () => {
+    render(<TokenSummary primaryValue="5 USDC" />)
+    expect(screen.getByText('5 USDC').className).toContain('zd:text-h1')
+    cleanup()
+    render(<TokenSummary primaryValue="5 USDC, 1 ETH" primarySize="h3" />)
+    const headline = screen.getByText('5 USDC, 1 ETH')
+    expect(headline.className).toContain('zd:text-h3')
+    expect(headline.className).not.toContain('zd:text-h1')
+  })
+
   it('omits the secondary line when not provided', () => {
     render(<TokenSummary primaryValue="249.78 USDG" />)
     expect(screen.getByText('249.78 USDG')).toBeDefined()

@@ -8,6 +8,7 @@ import type {
   TransactionHistoryStatus,
   TransactionHistoryToken,
   TransactionHistoryTransaction,
+  TransactionHistoryTransfer,
 } from '@zerodev/wallet-data'
 import type { TxHistoryEntry, TxHistoryStatus } from '../types'
 
@@ -79,17 +80,6 @@ export function formatQuantity(q: TransactionHistoryQuantity): string {
  * details page instead of standing in for a symbol. */
 export function tokenUnit(token: TransactionHistoryToken): string {
   return token.symbol ?? 'Unknown token'
-}
-
-/** Up to three characters standing in for a missing image: the start of a
- * one-word label, the initials of a longer one. */
-export function initials(label: string): string {
-  const words = label.split(/\s+/).filter(Boolean)
-  if (words.length <= 1) return label.slice(0, 3).toUpperCase()
-  return words
-    .slice(0, 3)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join('')
 }
 
 export function formatAmount(
@@ -174,11 +164,16 @@ export function headlineSide(sides: AssetSides): AssetSide | undefined {
   return sides.to ?? sides.from
 }
 
-/** What stands in for an asset's image: initials for a token, a glyph for
- * an NFT or a collection, whose names make noisy initials ("#9950 NFT"). */
+/** What stands in for an asset's image: the symbol for a token, a glyph for
+ * an NFT or a collection, whose names are too long to stand in for an image. */
 export type AssetFallback = { text: string } | { icon: IconName }
 
 const NFT_FALLBACK: AssetFallback = { icon: 'imageFill' }
+
+/** The whole symbol. Whatever draws it clips what does not fit. */
+function tokenFallback(token: TransactionHistoryToken): AssetFallback {
+  return { text: token.symbol ?? '?' }
+}
 
 export interface SideText {
   /** The row value and the hero headline. */
@@ -229,7 +224,7 @@ export function describeSide(
       if (!side.quantity) return undefined
       const image = side.token.imageUri && { imageUri: side.token.imageUri }
       const unit = tokenUnit(side.token)
-      const fallback = { text: initials(side.token.symbol ?? '?') }
+      const fallback = tokenFallback(side.token)
       if (ALLOWANCE_OPERATIONS.has(operation)) {
         return {
           text: formatAllowance(side.quantity, side.token),
@@ -251,6 +246,90 @@ export function describeSide(
   }
 }
 
+/** The same asset twice is one asset. Every transfer of an item is on one
+ * chain, and two NFTs can share a token id across contracts. */
+export function assetKey(transfer: TransactionHistoryTransfer): string {
+  return transfer.kind === 'nft'
+    ? `nft:${transfer.nft.address}:${transfer.nft.tokenId}`
+    : `token:${transfer.token.address ?? transfer.token.symbol ?? ''}`
+}
+
+/**
+ * The distinct assets on the side a row describes, in the response's order:
+ * what left the wallet, else what came in. Empty for a swap or a paid mint,
+ * whose two sides are already in the title. Approvals never count: nothing
+ * moved.
+ */
+export function headlineAssets(
+  tx: TransactionHistoryTransaction,
+): TransactionHistoryTransfer[] {
+  if (tx.destToken || tx.destNft) return []
+  const transfers = tx.transfers ?? []
+  const outs = transfers.filter((transfer) => transfer.direction !== 'in')
+  const seen = new Set<string>()
+  return (outs.length > 0 ? outs : transfers).filter((transfer) => {
+    const key = assetKey(transfer)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/** What a row and the details hero draw for one of several assets. */
+export interface StackedAsset {
+  imageUri?: string
+  fallback: AssetFallback
+}
+
+function toStackedAsset(transfer: TransactionHistoryTransfer): StackedAsset {
+  if (transfer.kind === 'nft') {
+    return {
+      ...(transfer.nft.imageUri && { imageUri: transfer.nft.imageUri }),
+      fallback: NFT_FALLBACK,
+    }
+  }
+  return {
+    ...(transfer.token.imageUri && { imageUri: transfer.token.imageUri }),
+    fallback: tokenFallback(transfer.token),
+  }
+}
+
+/** Up to two of the assets, in order. Undefined for fewer than two. */
+export function assetStack(
+  tx: TransactionHistoryTransaction,
+): StackedAsset[] | undefined {
+  const assets = headlineAssets(tx)
+  return assets.length > 1 ? assets.slice(0, 2).map(toStackedAsset) : undefined
+}
+
+/**
+ * What each of several assets amounted to, in the same order: "0.0005 ETH",
+ * "1 USDC", "ZeroDev Pass". An asset sent to two addresses is one total.
+ * Empty for fewer than two assets.
+ */
+export function headlineAmounts(tx: TransactionHistoryTransaction): string[] {
+  const assets = headlineAssets(tx)
+  if (assets.length < 2) return []
+  const side = (tx.transfers ?? []).filter(
+    (transfer) =>
+      (transfer.direction === 'in') === (assets[0]?.direction === 'in'),
+  )
+  return assets.map((asset) => {
+    const key = assetKey(asset)
+    const float = side
+      .filter((transfer) => assetKey(transfer) === key)
+      .reduce((sum, transfer) => sum + transfer.quantity.float, 0)
+    const quantity = { ...asset.quantity, float }
+    if (asset.kind === 'token') return formatAmount(quantity, asset.token)
+    const name = asset.nft.name ?? formatTokenId(asset.nft.tokenId)
+    return float > 1 ? `${name} ×${formatQuantity(quantity)}` : name
+  })
+}
+
+function transferLabel(transfer: TransactionHistoryTransfer): string {
+  return transfer.kind === 'nft' ? 'NFT' : tokenUnit(transfer.token)
+}
+
 function sideLabel(side: AssetSide): string | undefined {
   switch (side.kind) {
     case 'nft':
@@ -262,14 +341,22 @@ function sideLabel(side: AssetSide): string | undefined {
   }
 }
 
-/** "Sent USDC", "Swapped NFT → WETH", "Deployed contract": the verb and the
- * asset the row and the details page headline with. */
+/** "Sent USDC", "Sent ETH and USDC", "Sent 3 assets", "Swapped NFT → WETH",
+ * "Deployed contract": the verb and what the row and the details page
+ * headline with. */
 export function transactionTitle(tx: TransactionHistoryTransaction): string {
   return title(tx, assetSides(tx))
 }
 
 function title(tx: TransactionHistoryTransaction, sides: AssetSides): string {
   const { verb } = OPERATION[tx.operation]
+  const [first, second, ...more] = headlineAssets(tx)
+  if (first && second) {
+    if (more.length > 0) return `${verb} ${more.length + 2} assets`
+    return first.kind === 'nft' && second.kind === 'nft'
+      ? `${verb} 2 NFTs`
+      : `${verb} ${transferLabel(first)} and ${transferLabel(second)}`
+  }
   const from = sides.from && sideLabel(sides.from)
   const to = sides.to && sideLabel(sides.to)
   if (tx.operation === 'swap' && from && to) return `${verb} ${from} → ${to}`
@@ -293,7 +380,10 @@ export function toTxHistoryEntry(
   }
   const sides = assetSides(item)
   const headline = headlineSide(sides)
-  const described = headline && describeSide(headline, item.operation)
+  const stack = assetStack(item)
+  // One amount cannot stand for several assets: the row has no value.
+  const described =
+    !stack && headline ? describeSide(headline, item.operation) : undefined
   return {
     id: item.id,
     icon: OPERATION[item.operation].icon,
@@ -302,6 +392,7 @@ export function toTxHistoryEntry(
     ...(described?.unit && { unit: described.unit }),
     ...(described?.imageUri && { imageUri: described.imageUri }),
     ...(described && { fallback: described.fallback }),
+    ...(stack && { stack }),
     chain: item.chain,
     status: TX_HISTORY_STATUS[item.status],
     timestampMs: item.timestamp * 1000,
