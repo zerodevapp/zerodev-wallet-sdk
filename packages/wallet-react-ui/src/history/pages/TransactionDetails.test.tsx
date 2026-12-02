@@ -205,7 +205,7 @@ describe('TransactionDetails', () => {
       cleanup()
       render(<TransactionDetails transaction={FIXTURES.receiveMany} />)
       expect(
-        screen.getByText('24.4298 CVX, 24,429.78 CRV').className,
+        screen.getByText('24,429.78 CRV, 24.4298 CVX').className,
       ).toContain('zd:text-h3')
     })
 

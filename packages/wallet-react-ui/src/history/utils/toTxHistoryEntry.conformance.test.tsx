@@ -99,8 +99,9 @@ describe('every contract fixture', () => {
 
 const ROWS: [TransactionHistoryTransactionFixtureId, string, string?][] = [
   ['send', 'Sent USDC', '5 USDC'],
-  ['receiveClaim', 'Claimed ETH and USDT'],
-  ['receiveMany', 'Received CVX and CRV'],
+  // Within a side, the Data API orders tokens by the USD value they moved.
+  ['receiveClaim', 'Claimed USDT and ETH'],
+  ['receiveMany', 'Received CRV and CVX'],
   ['batchSend', 'Sent ETH', '0.001 ETH'],
   ['batchSendMixed', 'Sent ETH and USDC'],
   ['deposit', 'Deposited pmUSD and iREET'],
@@ -112,7 +113,8 @@ const ROWS: [TransactionHistoryTransactionFixtureId, string, string?][] = [
   ['swapNftForNft', 'Swapped NFT → NFT', '#30019'],
   ['approveFungible', 'Approved USDC', '1.5 USDC'],
   ['approveUnlimited', 'Approved USDT0', 'Unlimited USDT0'],
-  ['approveNft', 'Approved NFT', 'Polyhedra 2024'],
+  // ERC-721 approve(address(0), id): the Data API reads it as a revoke.
+  ['approveNft', 'Revoked NFT', 'Polyhedra 2024'],
   ['approveCollection', 'Approved collection', 'Heroes of Valdir'],
   ['revoke', 'Revoked USDC', 'USDC'],
   ['mint', 'Minted NFT', 'Robinhood Chain: Jumper'],
