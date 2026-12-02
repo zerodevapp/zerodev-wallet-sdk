@@ -101,6 +101,9 @@ export const ApproveCollection: Story = {
 
 export const Revoke: Story = { args: { transaction: GOLDEN.revoke } }
 
+/** ERC-721 approve(address(0), id): clears the token's approval. */
+export const RevokeNft: Story = { args: { transaction: GOLDEN.approveNft } }
+
 export const SelfSend: Story = { args: { transaction: GOLDEN.selfSend } }
 
 export const Deploy: Story = { args: { transaction: GOLDEN.deploy } }

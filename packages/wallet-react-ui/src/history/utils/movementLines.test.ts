@@ -80,7 +80,20 @@ describe('approvalLine', () => {
   })
 
   it('names an approved NFT', () => {
-    expect(approvalLine({ kind: 'nft', nft })).toBe('Approved #42')
+    expect(approvalLine({ kind: 'nft', nft, revoked: false })).toBe(
+      'Approved #42',
+    )
+  })
+
+  // ERC-721 approve(address(0), id) clears the token's approval.
+  it('reads a cleared NFT approval as a revoke', () => {
+    const cleared: TransactionHistoryApproval = {
+      kind: 'nft',
+      nft,
+      revoked: true,
+    }
+    expect(approvalLine(cleared)).toBe('Revoked #42')
+    expect(isRevoke(cleared)).toBe(true)
   })
 
   it('reads a cancelled collection approval as a revoke', () => {
@@ -150,10 +163,12 @@ describe('movementLines', () => {
     }
   })
 
-  it('keeps the zero address as the spender of an approval', () => {
-    expect(movementLines(FIXTURES.approveNft)[0]?.address).toBe(
-      '0x0000000000000000000000000000000000000000',
-    )
+  // approve(address(0), id) clears the approval, so there is no spender.
+  it('reads a cleared NFT approval as a revoke with no spender', () => {
+    const [line] = movementLines(FIXTURES.approveNft)
+    expect(line?.text).toMatch(/^Revoked /)
+    expect(line?.role).toBe('Spender')
+    expect(line?.address).toBeUndefined()
   })
 
   it('is empty for a transaction from an older Data API', () => {
