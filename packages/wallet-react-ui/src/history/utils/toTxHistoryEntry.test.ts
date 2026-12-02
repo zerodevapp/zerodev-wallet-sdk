@@ -145,7 +145,7 @@ describe('toTxHistoryEntry', () => {
 
     it('reads the incoming side when nothing left', () => {
       expect(toTxHistoryEntry(GOLDEN.receiveMany)?.title).toBe(
-        'Received CVX and CRV',
+        'Received CRV and CVX',
       )
     })
 

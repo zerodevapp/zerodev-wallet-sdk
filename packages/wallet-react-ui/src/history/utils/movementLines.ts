@@ -28,14 +28,13 @@ export function transferLine(transfer: TransactionHistoryTransfer): string {
   }
 }
 
-/** A revoke is spelled two ways: a token allowance of 0, a cancelled
- * collection approval. */
+/** A revoke is spelled three ways: a token allowance of 0, an NFT approval
+ * cleared with approve(address(0), id), a cancelled collection approval. */
 export function isRevoke(approval: TransactionHistoryApproval): boolean {
   switch (approval.kind) {
     case 'token':
       return approval.quantity.int === '0'
     case 'nft':
-      return false
     case 'collection':
       return approval.revoked
   }
@@ -64,8 +63,9 @@ export interface MovementLine {
   id: string
   text: string
   role: MovementRole
-  /** Absent when the Data API has none, for a transfer to the wallet itself,
-   * and for a mint or a burn, whose other side is the zero address. */
+  /** Absent when the Data API has none (as for a cleared NFT approval), for a
+   * transfer to the wallet itself, and for a mint or a burn, whose other side
+   * is the zero address. */
   address?: string
 }
 
