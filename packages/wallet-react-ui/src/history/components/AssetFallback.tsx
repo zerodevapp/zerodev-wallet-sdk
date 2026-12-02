@@ -42,18 +42,22 @@ export function AssetFallbackMark({
     )
   }
   return (
+    // Narrower than the circle by the room kept at each edge. A width and
+    // not padding, and `safe center` and not auto margins: an app that also
+    // loads another SDK stylesheet gets that sheet's reset after this one's
+    // utilities, which zeroes margins and padding.
     <span
       className={cn(
-        'zd:flex zd:w-full zd:overflow-hidden',
-        size === 'stack' ? 'zd:px-px' : 'zd:px-0.5',
+        'zd:flex zd:justify-center zd:justify-center-safe zd:overflow-hidden',
+        size === 'stack' ? 'zd:w-[calc(100%-2px)]' : 'zd:w-[calc(100%-4px)]',
       )}
     >
-      {/* Auto margins centre a symbol that fits and collapse for one that
-          does not, so a long symbol starts at the left edge and loses its
-          end, not both ends. */}
+      {/* `safe center` centres a symbol that fits and starts one that does
+          not at the left edge, so a long symbol loses its end, not both
+          ends. A browser without it centres both. */}
       <span
         className={cn(
-          'zd:mx-auto zd:whitespace-nowrap zd:font-sans zd:font-medium zd:leading-none zd:text-neutral-primary',
+          'zd:whitespace-nowrap zd:font-sans zd:font-medium zd:leading-none zd:text-neutral-primary',
           textSize(fallback.text, size),
         )}
       >
