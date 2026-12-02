@@ -16,15 +16,23 @@ vi.mock('../../hooks/useWalletConnectPairing', () => ({
     deepLinkFor: () => null,
   }),
 }))
+vi.mock('../../../solana/hooks/useSolanaAutoReconnect', () => ({
+  useSolanaAutoReconnect: () => {},
+}))
+vi.mock('../../hooks/useSolanaWalletConnectPairing', () => ({
+  useSolanaWalletConnectPairing: () => ({
+    uri: null,
+    error: null,
+    retry: () => {},
+    deepLinkFor: () => null,
+  }),
+}))
 
 // Sibling units pull in wagmi/wallet-react hooks — replace them with stubs so
 // the tests exercise the WalletConnect unit against the real root.
 vi.mock('./Passkey', () => ({ SignUpPasskey: () => null }))
 vi.mock('./Google', () => ({ SignUpGoogle: () => null }))
 vi.mock('./Email', () => ({ SignUpEmail: () => null }))
-vi.mock('../../components/BlobAnimation', () => ({
-  BlobAnimation: () => null,
-}))
 vi.mock('../../../shared/components/SignUpFooter', () => ({
   SignUpFooter: ({
     setAgreedToTerms,

@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  // Emit package-relative asset URLs (e.g. blob.webm from BlobAnimation) so they
+  // Emit package-relative asset URLs (the StatusScreen state images) so they
   // resolve when the package is served from any subpath, not root-absolute.
   base: './',
   plugins: [react({ jsxRuntime: 'automatic' })],
@@ -24,6 +24,8 @@ export default defineConfig({
         '@zerodev/wallet-react',
         '@wagmi/core',
         '@tanstack/react-query',
+        // WalletConnect's SDK is large and the host already ships it for wagmi.
+        /^@walletconnect\//,
         'viem',
         'wagmi',
         /^wagmi\//,
@@ -38,5 +40,12 @@ export default defineConfig({
     globals: true,
     environment: 'happy-dom',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    // `*.test-d.ts` files are type tests: tsc runs over them with the test
+    // tsconfig and a type error there fails the run, so a public signature
+    // that lets a call type-check and then throw is caught in CI.
+    typecheck: {
+      enabled: true,
+      tsconfig: './tsconfig.json',
+    },
   },
 })

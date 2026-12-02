@@ -18,15 +18,23 @@ vi.mock('../../hooks/useWalletConnectPairing', () => ({
     deepLinkFor: () => null,
   }),
 }))
+vi.mock('../../../solana/hooks/useSolanaAutoReconnect', () => ({
+  useSolanaAutoReconnect: () => {},
+}))
+vi.mock('../../hooks/useSolanaWalletConnectPairing', () => ({
+  useSolanaWalletConnectPairing: () => ({
+    uri: null,
+    error: null,
+    retry: () => {},
+    deepLinkFor: () => null,
+  }),
+}))
 
 // Sibling units pull in wallet-react hooks — replace them with stubs so the
 // tests exercise the MoreWallets unit against the real root (context, gate).
 vi.mock('./Passkey', () => ({ SignUpPasskey: () => null }))
 vi.mock('./Google', () => ({ SignUpGoogle: () => null }))
 vi.mock('./Email', () => ({ SignUpEmail: () => null }))
-vi.mock('../../components/BlobAnimation', () => ({
-  BlobAnimation: () => null,
-}))
 vi.mock('../../../shared/components/SignUpFooter', () => ({
   SignUpFooter: ({
     setAgreedToTerms,
@@ -79,7 +87,7 @@ type FakeConnector = {
   icon?: string
   zdWalletConnect?: boolean
 }
-// The root renders the single WalletSheet; probe its props instead of
+// The root renders the WalletSheets; probe their props instead of
 // pulling radix + the pairing hook into these tests.
 const sheetProps = vi.fn()
 vi.mock('../../components/WalletSheet', () => ({
@@ -88,6 +96,13 @@ vi.mock('../../components/WalletSheet', () => ({
     return null
   },
 }))
+// The root also renders the Solana sheet (the one with a hint) after the
+// EVM one; probe the last EVM render.
+const evmSheet = () =>
+  sheetProps.mock.calls
+    .map((c) => c[0])
+    .filter((p) => !p.hint)
+    .at(-1)
 
 let connectors: FakeConnector[] = []
 vi.mock('wagmi', () => ({
@@ -139,7 +154,7 @@ describe('SignUp.MoreWallets', () => {
     fireEvent.click(screen.getByText('MetaMask'))
 
     expect(startWalletConnection).not.toHaveBeenCalled()
-    const lastSheet = sheetProps.mock.calls.at(-1)?.[0]
+    const lastSheet = evmSheet()
     expect(lastSheet.open).toBe(true)
     expect(lastSheet.wallet?.id).toBe('metamask')
     // The grid closed so the wallet sheet isn't stacked under it.
@@ -174,7 +189,7 @@ describe('SignUp.MoreWallets', () => {
     fireEvent.click(screen.getByText('WalletConnect'))
 
     expect(startWalletConnection).not.toHaveBeenCalled()
-    const lastSheet = sheetProps.mock.calls.at(-1)?.[0]
+    const lastSheet = evmSheet()
     expect(lastSheet.open).toBe(true)
     expect(lastSheet.wallet).toBeUndefined()
     // The grid closed so the wallet sheet isn't stacked under it.

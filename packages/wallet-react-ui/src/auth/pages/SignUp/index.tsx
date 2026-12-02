@@ -1,7 +1,6 @@
 import { Button, Text } from '@zerodev/react-ui'
 import { type ReactNode, useCallback, useState } from 'react'
 import { SignUpFooter } from '../../../shared/components/SignUpFooter'
-import { BlobAnimation } from '../../components/BlobAnimation'
 import { WalletSheet } from '../../components/WalletSheet'
 import { useWalletConnectPairing } from '../../hooks/useWalletConnectPairing'
 import type { EmailAuthMethod } from '../../types'
@@ -12,6 +11,10 @@ import { SignUpGoogle } from './Google'
 import { SignUpInstalledWallets } from './InstalledWallets'
 import { SignUpMoreWallets } from './MoreWallets'
 import { SignUpPasskey } from './Passkey'
+import {
+  SignUpSolanaWalletConnect,
+  SolanaWalletConnectSheet,
+} from './SolanaWalletConnect'
 import { SignUpWallet } from './Wallet'
 import { SignUpWalletConnect } from './WalletConnect'
 import { SignUpX } from './X'
@@ -66,6 +69,10 @@ function SignUpRoot({
   // mobile deep link below fires synchronously inside the tap — iOS only
   // hands a universal link to the app for gesture-qualified navigations.
   const pairing = useWalletConnectPairing()
+  // The Solana pairing is proposed only while its sheet is open (no deep
+  // links to arm synchronously), so it is not preloaded like the EVM one;
+  // the sheet itself stays mounted so it animates closed.
+  const [solanaSheetOpen, setSolanaSheetOpen] = useState(false)
 
   const requiresAgreement = !!(termsAndConditionsUrl || privacyPolicyUrl)
   const needsAgreement = requiresAgreement && !agreedToTerms
@@ -94,13 +101,16 @@ function SignUpRoot({
           // redirect doesn't take (and the only surface on desktop).
           setWalletSheet({ wallet })
         },
+        openSolanaWalletSheet: () => setSolanaSheetOpen(true),
       }}
     >
       {error !== null && (
         <div className="zd:flex zd:items-center zd:justify-center zd:h-full zd:min-h-100">
           <div className="zd:flex zd:flex-col zd:gap-4 zd:max-w-md">
             <Text className="zd:text-h2 zd:text-center">Error occurred</Text>
-            <Text className="zd:text-center zd:text-red-500">{error}</Text>
+            <Text className="zd:text-center zd:text-error-primary">
+              {error}
+            </Text>
             <Button
               action="primary"
               text="Try again"
@@ -120,13 +130,10 @@ function SignUpRoot({
       >
         <div className="zd:flex-1 zd:flex zd:flex-col zd:justify-center">
           <div className="zd:px-4 zd:flex zd:flex-col zd:items-center">
-            <div className="zd:w-full zd:px-16 zd:py-4">
-              <BlobAnimation className="zd:w-full zd:pointer-events-none zd:select-none" />
-            </div>
             <Text className="zd:text-h2 zd:text-center">
               Continue to your wallet
             </Text>
-            <Text className="zd:mt-2 zd:text-center zd:text-greyScale/50">
+            <Text className="zd:mt-2 zd:text-center zd:text-neutral-secondary">
               Choose a sign-in method to proceed
             </Text>
           </div>
@@ -155,6 +162,10 @@ function SignUpRoot({
         }}
         wallet={walletSheet?.wallet}
       />
+      <SolanaWalletConnectSheet
+        open={solanaSheetOpen}
+        onOpenChange={setSolanaSheetOpen}
+      />
     </SignUpContext.Provider>
   )
 }
@@ -162,9 +173,9 @@ function SignUpRoot({
 function SignUpDivider({ label = 'or' }: { label?: string }) {
   return (
     <div className="zd:-mx-4 zd:my-2 zd:flex zd:items-center zd:gap-3">
-      <div className="zd:h-px zd:flex-1 zd:bg-greyScale/30" />
+      <div className="zd:flex-1 zd:border-t zd:border-inverse-secondary" />
       <Text className="zd:text-body3">{label}</Text>
-      <div className="zd:h-px zd:flex-1 zd:bg-greyScale/30" />
+      <div className="zd:flex-1 zd:border-t zd:border-inverse-secondary" />
     </div>
   )
 }
@@ -193,6 +204,7 @@ export const SignUp = Object.assign(SignUpRoot, {
   Wallet: SignUpWallet,
   WalletConnect: SignUpWalletConnect,
   InstalledWallets: SignUpInstalledWallets,
+  SolanaWalletConnect: SignUpSolanaWalletConnect,
   MoreWallets: SignUpMoreWallets,
   Divider: SignUpDivider,
 })

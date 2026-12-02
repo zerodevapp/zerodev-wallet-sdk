@@ -16,6 +16,17 @@ vi.mock('../../hooks/useWalletConnectPairing', () => ({
     deepLinkFor: () => null,
   }),
 }))
+vi.mock('../../../solana/hooks/useSolanaAutoReconnect', () => ({
+  useSolanaAutoReconnect: () => {},
+}))
+vi.mock('../../hooks/useSolanaWalletConnectPairing', () => ({
+  useSolanaWalletConnectPairing: () => ({
+    uri: null,
+    error: null,
+    retry: () => {},
+    deepLinkFor: () => null,
+  }),
+}))
 
 const { sendMagicLink, sendOtp } = vi.hoisted(() => ({
   sendMagicLink: vi.fn().mockResolvedValue({
@@ -39,10 +50,6 @@ vi.mock('../../hooks/useAuth', () => ({
     setEmail: vi.fn(),
     setOtpSession: vi.fn(),
   }),
-}))
-
-vi.mock('../../components/BlobAnimation', () => ({
-  BlobAnimation: () => null,
 }))
 
 describe('SignUpEmail terms gate', () => {
