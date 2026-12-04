@@ -12,13 +12,13 @@ screen for passkey / email / Google. UI styling comes from
 
 ```bash
 pnpm add @zerodev/wallet-react-ui \
-  @zerodev/wallet-core @zerodev/wallet-react @zerodev/wallet-data \
-  wagmi viem @wagmi/core @tanstack/react-query zustand zod
+  @zerodev/wallet-core @zerodev/wallet-react \
+  wagmi viem @wagmi/core @tanstack/react-query zustand
 ```
 
-> `@zerodev/wallet-core`, `@zerodev/wallet-react`, `@zerodev/wallet-data`,
-> `wagmi`, `viem`, `@wagmi/core`, `@tanstack/react-query`, `zustand`, and
-> `zod` are **peer dependencies** — install them alongside this package.
+> `@zerodev/wallet-core`, `@zerodev/wallet-react`, `wagmi`, `viem`,
+> `@wagmi/core`, `@tanstack/react-query`, and `zustand` are **peer
+> dependencies** — install them alongside this package.
 
 ## Setup
 

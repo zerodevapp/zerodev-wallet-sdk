@@ -24,8 +24,8 @@ requires a `dataApi` prop (`{ baseUrl, environment?, chainIds? }`) and owns the
 fetch and the details step. The `TxHistoryStep` type is removed.
 `TxHistoryEntry` replaces `chainName` and `chainIconUrl` with
 `chain: { name, iconUri? }`, renames `timestamp` to `timestampMs`, drops `destChainName` and `destChainIconUrl`, and
-makes `value` optional. `@zerodev/wallet-data` and `zod` are new peer
-dependencies.
+makes `value` optional. `@zerodev/wallet-data` is a new dependency and
+installs with this package; there are no new peer dependencies.
 
 Rows and the details hero describe what came in when a transaction has two
 sides (a swap, or a mint paid in a token), so a paid mint headlines the NFT and
