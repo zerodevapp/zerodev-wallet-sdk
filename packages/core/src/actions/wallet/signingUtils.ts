@@ -12,6 +12,10 @@ import {
 import type { Client } from '../../client/types.js'
 import { TURNKEY_STAMP_HEADER } from '../../constants.js'
 import type { SigningStamper } from '../../stampers/types.js'
+import {
+  boundPostPayload,
+  pathWithQuery,
+} from '../../utils/boundStampPayload.js'
 
 export type TurnkeyPayload = {
   type: string
@@ -72,6 +76,11 @@ export async function sendSigningRequest(
     bodyFields: Record<string, unknown>
     /** Header the KMS reads the outer stamp from. Defaults to the stamper's own. */
     outerStampHeader?: string
+    /**
+     * Sign the method and path along with the body. Server-wallet routes require it.
+     * TODO: Remove the flag once DPL-1018 moves user routes to this form.
+     */
+    boundOuterStamp?: boolean
   },
 ): Promise<Hex> {
   const { projectId, token, path, turnkeyPayload, bodyFields } = params
@@ -92,9 +101,16 @@ export async function sendSigningRequest(
     },
   }
 
-  // Outer stamp over full body (for KMS middleware)
+  // Outer stamp for the KMS middleware. Server-wallet routes also sign the method and path.
   const fullBodyString = canonicalizeEx(fullBody)
-  const outerStamp = await client.apiKeyStamper.stamp(fullBodyString)
+  const outerStamp = await client.apiKeyStamper.stamp(
+    params.boundOuterStamp
+      ? boundPostPayload(
+          pathWithQuery(client.transport.url, `${projectId}/${path}`),
+          JSON.stringify(fullBody),
+        )
+      : fullBodyString,
+  )
   const outerHeader = params.outerStampHeader ?? outerStamp.stampHeaderName
 
   const response = await client.request({

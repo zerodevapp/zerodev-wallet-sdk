@@ -44,5 +44,6 @@ export async function signMessage(
     turnkeyPayload,
     bodyFields: { message, encoding },
     outerStampHeader: AGENT_STAMP_HEADER,
+    boundOuterStamp: true,
   })
 }

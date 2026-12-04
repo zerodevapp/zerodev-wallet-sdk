@@ -12,6 +12,7 @@ import {
 import { privateKeyToAccount } from 'viem/accounts'
 import { hashAuthorization } from 'viem/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createServerWalletClient } from '../../client/createServerWalletClient.js'
 import type { Client } from '../../client/types.js'
 import { createPrivateKeyStamper } from '../../stampers/privateKeyStamper.js'
 import type { SigningStamper, Stamp } from '../../stampers/types.js'
@@ -23,6 +24,7 @@ import { signTransaction } from './signTransaction.js'
 import { signTypedDataV4 } from './signTypedDataV4.js'
 
 const NOW = 1_700_000_000_000
+const BASE_URL = 'https://kms.test/api/v1'
 const WALLET = { walletId: 'wallet', walletAddress: `0x${'11'.repeat(20)}` }
 // P-256 test key from RFC 6979, appendix A.2.5, and its published compressed public key.
 const TEST_PRIVATE_KEY =
@@ -49,8 +51,18 @@ function fakeClient(
     apiKeyStamper: stamper,
     request,
     organizationId: options.organizationId,
+    transport: { url: BASE_URL },
   } as unknown as Client<undefined, SigningStamper>
   return { client, request }
+}
+
+/** The bytes the KMS rebuilds for a POST from its own method and path and the body string it received. */
+function kmsPostBytes(path: string, body: unknown) {
+  return JSON.stringify({
+    body: JSON.stringify(body),
+    method: 'POST',
+    path: `/api/v1/${path}`,
+  })
 }
 
 function firstCall<Body>(request: ReturnType<typeof vi.fn>) {
@@ -83,9 +95,9 @@ function createWalletActivity(organizationId: string, timestampMs: number) {
 }
 
 /**
- * Mirrors `stampcheck.VerifyAPIKeyStamp` from the point the KMS holds a
- * canonical body: decode the envelope, decompress the key, sha256 the bytes,
- * check the DER signature. Callers pass the canonicalized body.
+ * Mirrors `stampcheck.VerifyAPIKeyStamp` from the point the KMS holds the
+ * canonical bytes: decode the envelope, decompress the key, sha256 the bytes,
+ * check the DER signature. Callers pass those bytes.
  */
 function verifyLikeKms(stampHeaderValue: string, payload: string) {
   const envelope = JSON.parse(
@@ -121,6 +133,7 @@ type CreateWalletBody = { timestampMs: number; stamp: Stamp }
 describe('createServerWallet', () => {
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 
   it('produces two stamps the KMS verifier accepts over the bytes it hashes', async () => {
@@ -137,7 +150,7 @@ describe('createServerWallet', () => {
     const call = firstCall<CreateWalletBody>(request)
     const outer = verifyLikeKms(
       call.headers['X-Agent-Stamp']!,
-      canonicalizeEx(call.body),
+      kmsPostBytes('project/server-wallet/wallets', call.body),
     )
     const inner = verifyLikeKms(
       call.body.stamp.stampHeaderValue,
@@ -147,6 +160,39 @@ describe('createServerWallet', () => {
     expect(outer.envelope.publicKey).toBe(TEST_PUBLIC_KEY)
     expect(inner.verified).toBe(true)
     expect(inner.envelope.publicKey).toBe(TEST_PUBLIC_KEY)
+  })
+
+  it('stamps the method, path and body that reach the KMS', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => WALLET,
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const client = createServerWalletClient({
+      organizationId: 'org',
+      privateKey: TEST_PRIVATE_KEY,
+      proxyBaseUrl: BASE_URL,
+    })
+
+    await client.createServerWallet({ projectId: 'project' })
+
+    // Rebuild the bytes as the KMS does, from the URL and the body on the wire.
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ]
+    const { pathname, search } = new URL(url)
+    const { verified } = verifyLikeKms(
+      (init.headers as Record<string, string>)['X-Agent-Stamp']!,
+      JSON.stringify({
+        body: init.body,
+        method: init.method,
+        path: pathname + search,
+      }),
+    )
+    expect(verified).toBe(true)
   })
 
   it('signs the CREATE_WALLET activity the KMS rebuilds, then posts the stamps where the KMS reads them', async () => {
@@ -163,14 +209,17 @@ describe('createServerWallet', () => {
     ).resolves.toEqual(WALLET)
 
     // What was signed: the inner stamp covers the activity the KMS rebuilds
-    // from `timestampMs`, the outer stamp covers the body as sent.
+    // from `timestampMs`, the outer stamp covers the method, the path and the
+    // body as sent.
     const call = firstCall<CreateWalletBody>(request)
     const activity = canonicalizeEx(createWalletActivity('org', NOW))
     const [innerPayload, outerPayload] = vi
       .mocked(stamper.stamp)
       .mock.calls.map(([payload]) => payload)
     expect(innerPayload).toBe(activity)
-    expect(outerPayload).toBe(canonicalizeEx(call.body))
+    expect(outerPayload).toBe(
+      kmsPostBytes('project/server-wallet/wallets', call.body),
+    )
 
     // Where each stamp landed: inner in the body, outer in the agent header.
     expect(call.path).toBe('project/server-wallet/wallets')
@@ -378,7 +427,7 @@ describe('server wallet sign actions', () => {
       expect(call.path).toBe(`project/server-wallet/sign/${route}`)
       expect(call.method).toBe('POST')
       expect(call.headers).toEqual({
-        'X-Agent-Stamp': `signed:${canonicalizeEx(call.body)}`,
+        'X-Agent-Stamp': `signed:${kmsPostBytes(`project/server-wallet/sign/${route}`, call.body)}`,
       })
       expect(call.body).toEqual({
         ...bodyFields,
