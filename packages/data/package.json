@@ -85,7 +85,8 @@
   "license": "MIT",
   "dependencies": {
     "@zerodev/data-api-contract": "https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@68acdb5",
-    "@zerodev/data-api-stamp": "https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@68acdb5"
+    "@zerodev/data-api-stamp": "https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@68acdb5",
+    "zod": "^4.1.0"
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.0.0",
@@ -93,8 +94,7 @@
     "@zerodev/wallet-core": "workspace:*",
     "@zerodev/wallet-react": "workspace:*",
     "react": "^18.0.0 || ^19.0.0",
-    "wagmi": "^2.19.0 || ^3.0.0",
-    "zod": "^4.1.0"
+    "wagmi": "^2.19.0 || ^3.0.0"
   },
   "devDependencies": {
     "@zerodev/ecdsa-validator": "^5.4.9",
@@ -104,8 +104,7 @@
     "@wagmi/core": "3.6.0",
     "react": "19.2.3",
     "typescript": "5.9.3",
-    "wagmi": "3.7.0",
-    "zod": "4.6.6"
+    "wagmi": "3.7.0"
   },
   "type": "module"
 }

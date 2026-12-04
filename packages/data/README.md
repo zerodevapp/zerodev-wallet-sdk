@@ -2,9 +2,9 @@
 
 Signed ZeroDev Data API queries and TanStack Query hooks. Install this package
 only when an application uses Data API features; `wallet-core` and
-`wallet-react` do not import it. It runs the shared contract's schemas at
-runtime, so `zod` (`^4.1.0`) is a peer dependency alongside `wagmi`,
-`@tanstack/react-query`, and the ZeroDev wallet packages.
+`wallet-react` do not import it. Its peer dependencies are `wagmi`,
+`@tanstack/react-query`, and the ZeroDev wallet packages. It ships its own
+`zod` 4 for the shared contract's schemas, so a host on zod 3 is unaffected.
 
 ## Transaction history
 
