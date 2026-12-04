@@ -74,6 +74,11 @@ function kmsPostBytes(path: string, body: unknown) {
   })
 }
 
+/** The bytes the KMS rebuilds for a GET from its own method and path and the `X-Timestamp` value as a number. */
+function kmsGetBytes(path: string, timestamp: number) {
+  return JSON.stringify({ method: 'GET', path: `/api/v1/${path}`, timestamp })
+}
+
 function firstCall<Body>(request: ReturnType<typeof vi.fn>) {
   return request.mock.calls[0]![0] as unknown as {
     path: string
@@ -337,7 +342,7 @@ describe('getServerWallets', () => {
     vi.useRealTimers()
   })
 
-  it('stamps the X-Timestamp value the KMS rebuilds and sends it under the agent header', async () => {
+  it('stamps the method, path and X-Timestamp value the KMS rebuilds and sends it under the agent header', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(NOW)
     const stamper = echoStamper()
@@ -348,19 +353,20 @@ describe('getServerWallets', () => {
       getServerWallets(client, { projectId: 'project' }),
     ).resolves.toEqual(addresses)
 
-    // A GET carries no body: the only thing signed is the timestamp header.
-    expect(vi.mocked(stamper.stamp).mock.calls).toEqual([[String(NOW)]])
+    // A GET carries no body. The stamp signs the method, the path and the timestamp header.
+    const signed = kmsGetBytes('project/server-wallet/wallets', NOW)
+    expect(vi.mocked(stamper.stamp).mock.calls).toEqual([[signed]])
     const call = firstCall<undefined>(request)
     expect(call.path).toBe('project/server-wallet/wallets')
     expect(call.method).toBe('GET')
     expect(call.body).toBeUndefined()
     expect(call.headers).toEqual({
       'X-Timestamp': String(NOW),
-      'X-Agent-Stamp': `signed:${NOW}`,
+      'X-Agent-Stamp': `signed:${signed}`,
     })
   })
 
-  it('produces a stamp the KMS verifier accepts over the timestamp it reads back', async () => {
+  it('produces a stamp the KMS verifier accepts over the bytes it rebuilds from the request', async () => {
     const { client, request } = fakeClient(
       createPrivateKeyStamper(TEST_PRIVATE_KEY),
       { response: { walletAddresses: [] } },
@@ -371,7 +377,10 @@ describe('getServerWallets', () => {
     const call = firstCall<undefined>(request)
     const { envelope, verified } = verifyLikeKms(
       call.headers['X-Agent-Stamp']!,
-      call.headers['X-Timestamp']!,
+      kmsGetBytes(
+        'project/server-wallet/wallets',
+        Number(call.headers['X-Timestamp']),
+      ),
     )
     expect(verified).toBe(true)
     expect(envelope.publicKey).toBe(TEST_PUBLIC_KEY)
