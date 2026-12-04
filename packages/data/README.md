@@ -1,0 +1,156 @@
+# `@zerodev/wallet-data`
+
+Signed ZeroDev Data API queries and TanStack Query hooks. Install this package
+only when an application uses Data API features; `wallet-core` and
+`wallet-react` do not import it. Its peer dependencies are `wagmi`,
+`@tanstack/react-query` 5.100.0 or later, and the ZeroDev wallet packages. It
+ships its own `zod` 4 for the shared contract's schemas, so a host on zod 3 is
+unaffected.
+
+## Transaction history
+
+Works only for the ZeroDev embedded wallet: the address KMS manages for the
+signed-in user (its Kernel account in 4337 mode). There is no address
+parameter. With any other wallet connected, no request is sent:
+`useTransactionHistory` returns `unsupportedWallet: true`,
+`getTransactionHistory` throws `UnsupportedWalletError`, and `<TxHistory />`
+says history is not available for this wallet.
+
+```ts
+import { useTransactionHistory } from '@zerodev/wallet-data'
+
+const history = useTransactionHistory({
+  baseUrl: process.env.NEXT_PUBLIC_ZERODEV_DATA_API_URL!,
+  environment: 'mainnet',
+})
+
+const items = history.data?.pages.flatMap((page) => page.items) ?? []
+```
+
+The same query is available outside React hooks when a Wagmi config is already
+available:
+
+```ts
+import { getTransactionHistory } from '@zerodev/wallet-data'
+
+const firstPage = await getTransactionHistory(config, {
+  baseUrl: process.env.ZERODEV_DATA_API_URL!,
+  environment: 'mainnet',
+})
+```
+
+`useTransactionHistory` reads the active ZeroDev connector's dapp-facing
+account, stamps every page request with its current P-256 session key, and uses
+the opaque `next` cursor for `fetchNextPage`.
+Every request sends that account as `X-Wallet-Address`, and the stamp signs it
+as `walletAddress`. The server accepts it only if it is the KMS wallet or the
+Kernel account derived from it.
+
+### Filtering by chain
+
+Pass `chainIds` to restrict the feed to specific chains. The filter is part of
+the feed identity, so changing it starts a new query rather than appending to
+the current one.
+
+```ts
+import { useTransactionHistory } from '@zerodev/wallet-data'
+
+const history = useTransactionHistory({
+  baseUrl: process.env.NEXT_PUBLIC_ZERODEV_DATA_API_URL!,
+  chainIds: ['ethereum', 'arbitrum'],
+})
+```
+
+`DATA_API_CHAIN_IDS` lists every accepted value; chains that belong to the other
+environment are rejected with a 400. An empty `chainIds` array is a programmer
+error: it throws a `TypeError` before anything is signed or sent. Omit the
+parameter to query every chain. The client sends `chainIds` on every page, but
+the server ignores it whenever `next` is present and follows the cursor instead.
+
+### Refreshing and waiting for a transaction
+
+Ordinary loads (mount, focus, and refetches after the 30 s `staleTime`) are
+answered from the server cache. `refresh()` refetches every loaded page and
+fetches page 1 past the server cache, which spends one lookup from the
+monthly budget.
+
+`waitForTransaction(hash)` resolves `true` once the hash is in the list. It
+checks the loaded pages first, then refreshes at most 6 times over about 51 s.
+It resolves `false` on timeout, on unmount, or when the monthly budget is
+spent.
+
+```tsx
+const history = useTransactionHistory({ baseUrl })
+const { sendTransactionAsync } = useSendTransaction()
+
+async function send() {
+  const hash = await sendTransactionAsync({ to, value })
+  await history.waitForTransaction(hash)
+}
+
+<button onClick={() => history.refresh()}>Refresh</button>
+```
+
+With `wallet_sendCalls`, wait for the receipt's `transactionHash`, not the call
+id. Both methods need a Data API that supports `fresh`; an older one answers
+400.
+
+### Using your own query
+
+`useTransactionHistory` applies a retry policy that never retries a 401 or a
+spent monthly budget, and retries a network failure or a 502 twice. To call
+`getTransactionHistory` from your own TanStack query, pass the same policy:
+
+```ts
+import {
+  getTransactionHistory,
+  transactionHistoryRetry,
+  transactionHistoryRetryDelay,
+} from '@zerodev/wallet-data'
+
+useQuery({
+  queryKey: ['my-history', address],
+  queryFn: ({ signal }) => getTransactionHistory(config, { baseUrl, signal }),
+  retry: transactionHistoryRetry,
+  retryDelay: transactionHistoryRetryDelay,
+})
+```
+
+To reset or invalidate the hook's cache, build its key with
+`transactionHistoryQueryKey` from the same values the hook receives. Treat the
+returned array as opaque: its contents can change between releases.
+
+```ts
+import { transactionHistoryQueryKey } from '@zerodev/wallet-data'
+
+queryClient.resetQueries({
+  queryKey: transactionHistoryQueryKey({
+    baseUrl,
+    walletAddress: address,
+    environment: 'mainnet',
+  }),
+})
+```
+
+The Data API origin is required while this feature is in private preview. A URL
+embedded in a browser or React Native application is observable and should be
+treated as feature configuration, not as a secret.
+
+## Test fixtures
+
+`@zerodev/wallet-data/fixtures` re-exports the Data API contract's fixtures: one
+transaction history item per shape the API produces, keyed by a stable id, for
+tests and stories.
+
+```ts
+import {
+  TRANSACTION_HISTORY_FIXTURES,
+  TRANSACTION_HISTORY_FIXTURE_IDS,
+} from '@zerodev/wallet-data/fixtures'
+
+const approval = TRANSACTION_HISTORY_FIXTURES.approveUnlimited
+```
+
+Ids are never removed. The values behind them are test data and may change in
+any release to track the API. The subpath is its own module graph, so importing
+the root entry never loads the fixtures.
