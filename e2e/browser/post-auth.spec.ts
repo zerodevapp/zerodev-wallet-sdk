@@ -39,7 +39,7 @@ async function signMessage(page: Page) {
   await expectSignRunSucceeded(page.getByTestId('sign-run-1'))
 }
 
-test.describe('Post-Auth Operations', () => {
+test.describe('Post-Auth Operations', { tag: '@kms' }, () => {
   test('should sign a message after login', async ({ authedPage: page }) => {
     await signMessage(page)
   })

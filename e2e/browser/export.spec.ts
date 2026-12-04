@@ -36,7 +36,7 @@ async function openExportModal(page: Page): Promise<void> {
   await expect(page.getByText('Security Warning')).toBeVisible()
 }
 
-test.describe('Wallet Export', () => {
+test.describe('Wallet Export', { tag: '@kms' }, () => {
   test('should export the seed phrase', async ({ authedPage: page }) => {
     await openExportModal(page)
     await page.getByRole('button', { name: /Seed Phrase/i }).click()
