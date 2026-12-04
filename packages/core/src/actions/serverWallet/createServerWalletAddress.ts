@@ -3,6 +3,10 @@ import type { Hex } from 'viem'
 import type { Client } from '../../client/types.js'
 import { AGENT_STAMP_HEADER, TURNKEY_STAMP_HEADER } from '../../constants.js'
 import type { SigningStamper } from '../../stampers/types.js'
+import {
+  boundPostPayload,
+  pathWithQuery,
+} from '../../utils/boundStampPayload.js'
 import { resolveOrganizationId } from './resolveOrganizationId.js'
 
 export type CreateServerWalletAddressParameters = {
@@ -94,10 +98,16 @@ export async function createServerWalletAddress(
       stampHeaderValue: innerStamp.stampHeaderValue,
     },
   }
-  const outerStamp = await client.apiKeyStamper.stamp(canonicalizeEx(body))
+  const requestPath = `${projectId}/server-wallet/wallet-addresses`
+  const outerStamp = await client.apiKeyStamper.stamp(
+    boundPostPayload(
+      pathWithQuery(client.transport.url, requestPath),
+      JSON.stringify(body),
+    ),
+  )
 
   return client.request({
-    path: `${projectId}/server-wallet/wallet-addresses`,
+    path: requestPath,
     method: 'POST',
     body,
     headers: { [AGENT_STAMP_HEADER]: outerStamp.stampHeaderValue },
