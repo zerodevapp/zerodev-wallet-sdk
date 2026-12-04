@@ -7,6 +7,7 @@ import { useMemo } from 'react'
 import type { HistoryFeed, TxHistoryEntry } from '../types'
 import { toTxHistoryEntry } from '../utils/toTxHistoryEntry'
 import { TxHistoryView } from './TxHistoryView'
+import { useSignedOut } from './useSignedOut'
 
 export interface TxHistoryProps {
   dataApi: {
@@ -21,8 +22,8 @@ export interface TxHistoryProps {
 
 /**
  * Transaction history widget. Fetches the connected ZeroDev wallet's
- * history from the Data API and stays in its loading state until the
- * wallet is connected.
+ * history from the Data API. It shows its loading state while the wallet
+ * connects, and asks the user to sign in when none is connected.
  *
  * Works only for the ZeroDev embedded wallet: the address KMS manages for
  * the signed-in user (its Kernel account in 4337 mode). With any other
@@ -35,6 +36,7 @@ export function TxHistory({
   size,
 }: TxHistoryProps) {
   const history = useTransactionHistory(dataApi)
+  const signedOut = useSignedOut()
 
   const entries = useMemo(
     () =>
@@ -44,7 +46,9 @@ export function TxHistory({
     [history.data],
   )
 
-  const feed = toFeed(history, entries)
+  const feed: HistoryFeed = signedOut
+    ? { status: 'disconnected' }
+    : toFeed(history, entries)
 
   return (
     <TxHistoryView

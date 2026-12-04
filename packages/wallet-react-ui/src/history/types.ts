@@ -34,6 +34,8 @@ export interface TxHistoryEntry {
 
 export type HistoryFeed =
   | { status: 'loading' }
+  /** No wallet is connected, so nothing will load. */
+  | { status: 'disconnected' }
   /** A wallet other than the ZeroDev embedded wallet is connected. */
   | { status: 'unsupported' }
   | { status: 'error'; error: Error; retry: () => void }

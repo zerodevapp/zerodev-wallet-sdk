@@ -14,10 +14,17 @@ A line above the list shows how old the first page is ("Updated 2 min ago",
 from the response's `cache.fetchedAt`) and offers Refresh, which fetches the
 first page past the Data API cache. Each refresh spends one lookup from the
 wallet's monthly budget, so the button locks for 10 seconds after a click and
-is hidden once the budget is spent or the session has expired. A failed refresh or background refetch
-keeps the list and shows the error in that line instead of replacing the list.
+is hidden, with Load more, once the budget is spent or the session has expired.
+Refresh and Load more wait for each other, since either request would cancel
+the other. A failed refresh or background refetch keeps the list and shows the
+error in that line instead of replacing the list.
 A ready `HistoryFeed` requires `refreshing` and `refresh`, and can carry
 `updatedAt` and `refreshError`.
+
+With no wallet connected, `TxHistory` asks the user to sign in once wagmi has
+finished restoring any saved session; `HistoryFeed` has a `disconnected` member
+for it. A first page with no row to show still offers Load more when the server
+has more pages.
 
 **Breaking:** `TxHistory` no longer accepts `entries` or `onSelectEntry`. It
 requires a `dataApi` prop (`{ baseUrl, environment?, chainIds? }`) and owns the
@@ -25,7 +32,8 @@ fetch and the details step. The `TxHistoryStep` type is removed.
 `TxHistoryEntry` replaces `chainName` and `chainIconUrl` with
 `chain: { name, iconUri? }`, renames `timestamp` to `timestampMs`, drops `destChainName` and `destChainIconUrl`, and
 makes `value` optional. `@zerodev/wallet-data` is a new dependency and
-installs with this package; there are no new peer dependencies.
+installs with this package; there are no new peer dependencies, but the
+`@tanstack/react-query` peer now starts at 5.100.0.
 
 Rows and the details hero describe what came in when a transaction has two
 sides (a swap, or a mint paid in a token), so a paid mint headlines the NFT and

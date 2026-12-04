@@ -3,11 +3,14 @@ import { useTransactionHistory } from '@zerodev/wallet-data'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sendTx, swapTx } from '../fixtures'
 import { TxHistory } from '.'
+import { useSignedOut } from './useSignedOut'
 
 vi.mock('@zerodev/wallet-data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@zerodev/wallet-data')>()),
   useTransactionHistory: vi.fn(),
 }))
+
+vi.mock('./useSignedOut', () => ({ useSignedOut: vi.fn() }))
 
 type HistoryQuery = ReturnType<typeof useTransactionHistory>
 
@@ -57,6 +60,7 @@ const dataApi = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(useSignedOut).mockReturnValue(false)
 })
 
 afterEach(cleanup)
@@ -72,6 +76,14 @@ describe('TxHistory', () => {
     mockQuery({ status: 'pending' })
     render(<TxHistory dataApi={dataApi} onClose={() => {}} />)
     expect(screen.getByLabelText('Loading transactions')).toBeDefined()
+  })
+
+  it('asks a signed-out user to sign in instead of loading forever', () => {
+    vi.mocked(useSignedOut).mockReturnValue(true)
+    mockQuery({ status: 'pending' })
+    render(<TxHistory dataApi={dataApi} onClose={() => {}} />)
+    expect(screen.getByText('Sign in to see your transactions.')).toBeDefined()
+    expect(screen.queryByLabelText('Loading transactions')).toBeNull()
   })
 
   const UNSUPPORTED =
