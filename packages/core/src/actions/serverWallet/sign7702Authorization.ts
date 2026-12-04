@@ -48,5 +48,6 @@ export async function sign7702Authorization(
     turnkeyPayload,
     bodyFields: { unsignedTransaction },
     outerStampHeader: AGENT_STAMP_HEADER,
+    boundOuterStamp: true,
   })
 }

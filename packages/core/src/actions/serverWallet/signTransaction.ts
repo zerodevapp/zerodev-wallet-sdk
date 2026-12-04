@@ -46,5 +46,6 @@ export async function signTransaction(
     turnkeyPayload,
     bodyFields: { unsignedTransaction },
     outerStampHeader: AGENT_STAMP_HEADER,
+    boundOuterStamp: true,
   })
 }

@@ -50,5 +50,6 @@ export async function signTypedDataV4(
     turnkeyPayload,
     bodyFields: { unsignedTypedDataV4, encoding },
     outerStampHeader: AGENT_STAMP_HEADER,
+    boundOuterStamp: true,
   })
 }

@@ -1,3 +1,4 @@
+import { canonicalizeEx } from 'json-canonicalize'
 import { keccak256, toHex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { describe, expect, it, vi } from 'vitest'
@@ -72,6 +73,24 @@ describe('sendSigningRequest', () => {
     const [call] = request.mock.calls[0] as [Call]
     expect(call.path).toBe('project/sign/transaction')
     expect(call.headers.Authorization).toBe('Bearer token')
+  })
+
+  it('signs the body alone as the outer stamp on user routes', async () => {
+    const { hash, signature } = await signedBy(owner)
+    const { client, request } = fakeClient(signature)
+
+    await sendSigningRequest(client, {
+      projectId: 'project',
+      token: 'token',
+      path: 'sign/message',
+      turnkeyPayload: buildTurnkeyPayload('organization', owner.address, hash),
+      bodyFields: { message: 'hello' },
+    })
+
+    // A KMS older than v1024 accepts only this form on user routes.
+    const [call] = request.mock.calls[0] as [Call]
+    const outerPayload = vi.mocked(client.apiKeyStamper.stamp).mock.calls[1]![0]
+    expect(outerPayload).toBe(canonicalizeEx(call.body))
   })
 
   it('sends no bearer token without a session and puts the outer stamp under the requested header', async () => {
