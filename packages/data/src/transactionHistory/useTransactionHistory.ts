@@ -111,10 +111,11 @@ export function useTransactionHistory<
     // TanStack's default of 0 refetches every loaded page on mount, focus and
     // reconnect.
     staleTime: query?.staleTime ?? 30_000,
-    // staleTime only holds a query that has data. After a first load that hit the
-    // monthly budget there is none, so without these every mount and focus would
-    // send another refused request until the next UTC month.
+    // staleTime stops holding once it has passed, and never holds a query with no
+    // data. Without these, every mount and focus after the monthly budget is spent
+    // would send another refused request until the next UTC month.
     retryOnMount: query?.retryOnMount ?? notQuotaExhausted,
+    refetchOnMount: query?.refetchOnMount ?? notQuotaExhausted,
     refetchOnWindowFocus: query?.refetchOnWindowFocus ?? notQuotaExhausted,
     refetchOnReconnect: query?.refetchOnReconnect ?? notQuotaExhausted,
     retry: query?.retry ?? transactionHistoryRetry,
