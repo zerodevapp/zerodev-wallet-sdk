@@ -32,7 +32,6 @@ export default defineConfig({
         /^wagmi\//,
         'zustand',
         /^zustand\//,
-        'zod',
       ],
     },
     sourcemap: true,
