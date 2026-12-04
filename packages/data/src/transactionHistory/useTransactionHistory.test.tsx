@@ -304,6 +304,37 @@ describe('useTransactionHistory', () => {
     expect(options.refetchOnReconnect(cached)).toBe(false)
   })
 
+  it('does not refetch loaded history on remount once the budget is spent', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const first = renderHook(() => useTransactionHistory({ baseUrl }), {
+      wrapper: wrapper(client),
+    })
+    await waitFor(() => expect(first.result.current.isSuccess).toBe(true))
+    h.getTransactionHistory.mockRejectedValue(
+      new DataApiError({
+        status: 429,
+        body: { error: 'throttled', reason: 'quota_exhausted' },
+        url: `${baseUrl}/v1/me/transaction-history`,
+      }),
+    )
+    await act(async () => {
+      await first.result.current.refresh()
+    })
+    expect(h.getTransactionHistory).toHaveBeenCalledTimes(2)
+    vi.useFakeTimers({ now: Date.now() })
+    first.unmount()
+    await act(() => vi.advanceTimersByTimeAsync(30_001))
+
+    renderHook(() => useTransactionHistory({ baseUrl }), {
+      wrapper: wrapper(client),
+    })
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    expect(h.getTransactionHistory).toHaveBeenCalledTimes(2)
+  })
+
   it('still refetches on focus after any other error', async () => {
     h.getTransactionHistory.mockRejectedValue(
       new DataApiError({ status: 500, body: null, url: 'x' }),
