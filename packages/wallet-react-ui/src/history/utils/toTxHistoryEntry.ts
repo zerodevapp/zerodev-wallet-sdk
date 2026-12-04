@@ -371,6 +371,7 @@ export function toTxHistoryEntry(
     if (item.timestamp === undefined) return undefined
     return {
       id: item.txHash,
+      txHash: item.txHash,
       icon: 'question',
       title: 'Unknown transaction',
       chain: item.chain ?? { name: 'Unknown network' },
@@ -386,6 +387,7 @@ export function toTxHistoryEntry(
     !stack && headline ? describeSide(headline, item.operation) : undefined
   return {
     id: item.id,
+    txHash: item.txHash,
     icon: OPERATION[item.operation].icon,
     title: title(item, sides),
     ...(described && { value: described.text }),
