@@ -13,7 +13,7 @@ import {
   logoutAndExpectLoginSurface,
 } from '../helpers/ui-login.js'
 
-test.describe('OTP Flow', () => {
+test.describe('OTP Flow', { tag: '@kms' }, () => {
   test('should verify OTP for an existing wallet after logout', async ({
     page,
   }) => {

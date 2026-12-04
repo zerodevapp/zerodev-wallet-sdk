@@ -41,7 +41,7 @@ async function registerAndEnterLab(page: Page): Promise<VirtualAuthenticator> {
   return virtualAuth
 }
 
-test.describe('Passkey Flow', () => {
+test.describe('Passkey Flow', { tag: '@kms' }, () => {
   let virtualAuth: VirtualAuthenticator
 
   test('registers a discoverable (resident) passkey', async ({ page }) => {
