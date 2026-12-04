@@ -24,35 +24,46 @@ export function History({ feed, onSelectEntry }: HistoryProps) {
         className="zd:flex zd:w-full zd:flex-1 zd:min-h-0 zd:flex-col zd:gap-1 zd:overflow-y-auto zd:rounded-2xl zd:p-2"
       >
         {feed.status === 'loading' && <Skeletons />}
-        {feed.status === 'unsupported' && <UnsupportedState />}
+        {feed.status === 'unsupported' && (
+          <Notice>
+            Transaction history is available for ZeroDev wallets only.
+          </Notice>
+        )}
+        {feed.status === 'disconnected' && (
+          <Notice>Sign in to see your transactions.</Notice>
+        )}
         {feed.status === 'error' && (
           <ErrorState error={feed.error} onRetry={feed.retry} />
         )}
-        {feed.status === 'ready' && feed.entries.length === 0 && <EmptyState />}
-        {feed.status === 'ready' && feed.entries.length > 0 && (
-          <>
-            {groupByDay(feed.entries).map((group) => (
-              <Fragment key={group.label}>
-                <div className="zd:py-2 zd:pr-2">
-                  <Text className="zd:text-body3">{group.label}</Text>
-                </div>
-                {group.entries.map((entry) => (
-                  <Row
-                    key={entry.id}
-                    entry={entry}
-                    {...(onSelectEntry && { onSelect: onSelectEntry })}
-                  />
-                ))}
-              </Fragment>
-            ))}
-            <LoadMore
-              hasMore={feed.hasMore}
-              loading={feed.loadingMore}
-              onLoadMore={feed.loadMore}
-              {...(feed.loadMoreError && { error: feed.loadMoreError })}
-            />
-          </>
-        )}
+        {feed.status === 'ready' &&
+          feed.entries.length === 0 &&
+          !feed.hasMore && <Notice>No transactions yet</Notice>}
+        {feed.status === 'ready' &&
+          (feed.entries.length > 0 || feed.hasMore) && (
+            <>
+              {groupByDay(feed.entries).map((group) => (
+                <Fragment key={group.label}>
+                  <div className="zd:py-2 zd:pr-2">
+                    <Text className="zd:text-body3">{group.label}</Text>
+                  </div>
+                  {group.entries.map((entry) => (
+                    <Row
+                      key={entry.id}
+                      entry={entry}
+                      {...(onSelectEntry && { onSelect: onSelectEntry })}
+                    />
+                  ))}
+                </Fragment>
+              ))}
+              <LoadMore
+                hasMore={feed.hasMore}
+                loading={feed.loadingMore}
+                disabled={feed.refreshing}
+                onLoadMore={feed.loadMore}
+                {...(feed.loadMoreError && { error: feed.loadMoreError })}
+              />
+            </>
+          )}
       </Wrapper>
     </div>
   )
@@ -89,24 +100,13 @@ function Skeletons() {
   )
 }
 
-const UNSUPPORTED_COPY =
-  'Transaction history is available for ZeroDev wallets only.'
-
-/** No Try again button: retrying cannot help. */
-function UnsupportedState() {
+/** A state with nothing to list and nothing to retry. */
+function Notice({ children }: { children: string }) {
   return (
     <div className="zd:flex zd:flex-1 zd:items-center zd:justify-center zd:py-8">
       <Text className="zd:text-center zd:text-neutral-tertiary">
-        {UNSUPPORTED_COPY}
+        {children}
       </Text>
-    </div>
-  )
-}
-
-function EmptyState() {
-  return (
-    <div className="zd:flex zd:flex-1 zd:items-center zd:justify-center zd:py-8">
-      <Text className="zd:text-neutral-tertiary">No transactions yet</Text>
     </div>
   )
 }
@@ -155,11 +155,14 @@ function ErrorState({ error, onRetry }: { error: Error; onRetry: () => void }) {
 function LoadMore({
   hasMore,
   loading,
+  disabled,
   onLoadMore,
   error,
 }: {
   hasMore: boolean
   loading: boolean
+  /** A refresh is running: loading a page now would cancel it. */
+  disabled: boolean
   onLoadMore: () => void
   error?: Error
 }) {
@@ -171,12 +174,14 @@ function LoadMore({
           {errorMessage(error)}
         </Text>
       )}
-      <Button
-        action="secondary"
-        text={loading ? 'Loading…' : 'Load more'}
-        onClick={onLoadMore}
-        disabled={loading}
-      />
+      {(!error || canRetry(error)) && (
+        <Button
+          action="secondary"
+          text={loading ? 'Loading…' : 'Load more'}
+          onClick={onLoadMore}
+          disabled={loading || disabled}
+        />
+      )}
     </div>
   )
 }
@@ -199,7 +204,11 @@ function RefreshBar({
     return () => clearTimeout(timer)
   }, [coolingDown])
 
-  const { refreshError, refreshing, updatedAt } = feed
+  const { refreshError, refreshing, updatedAt, loadMoreError, loadingMore } =
+    feed
+  const blocked = [refreshError, loadMoreError].some(
+    (error) => error && !canRetry(error),
+  )
   return (
     <div className="zd:flex zd:h-7 zd:items-center zd:justify-between zd:gap-2 zd:pb-1 zd:pl-2">
       {refreshError && !refreshing ? (
@@ -214,10 +223,11 @@ function RefreshBar({
               `Updated ${formatAge(now - updatedAt * 1000)}`}
         </Text>
       )}
-      {!(refreshError && !canRetry(refreshError)) && (
+      {!blocked && (
         <button
           type="button"
-          disabled={refreshing || coolingDown}
+          // A refresh would cancel the page that is loading.
+          disabled={refreshing || loadingMore || coolingDown}
           onClick={() => {
             setCoolingDown(true)
             feed.refresh()

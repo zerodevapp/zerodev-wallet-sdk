@@ -46,6 +46,13 @@ describe('History', () => {
     expect(screen.queryByLabelText('Loading transactions')).toBeNull()
   })
 
+  it('asks a signed-out user to sign in, with no skeleton or button', () => {
+    render(<History feed={{ status: 'disconnected' }} />)
+    expect(screen.getByText('Sign in to see your transactions.')).toBeDefined()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByLabelText('Loading transactions')).toBeNull()
+  })
+
   it('renders the error message with a retry button', () => {
     const retry = vi.fn()
     render(
@@ -106,6 +113,14 @@ describe('History', () => {
     expect(screen.getByText('No transactions yet')).toBeDefined()
   })
 
+  it('offers Load more when a page had no row to show but more pages exist', () => {
+    const loadMore = vi.fn()
+    render(<History feed={ready({ entries: [], hasMore: true, loadMore })} />)
+    expect(screen.queryByText('No transactions yet')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(loadMore).toHaveBeenCalledOnce()
+  })
+
   it('renders every entry under a day header', () => {
     render(<History feed={ready({})} />)
     expect(screen.getByText('Sent USDC')).toBeDefined()
@@ -136,17 +151,51 @@ describe('History', () => {
   it('shows a load-more error above the button and keeps the rows', () => {
     const loadMore = vi.fn()
     const loadMoreError = new DataApiError({
-      status: 401,
+      status: 429,
       body: null,
       url: 'x',
     })
     render(<History feed={ready({ hasMore: true, loadMore, loadMoreError })} />)
     expect(screen.getByText('Sent USDC')).toBeDefined()
     expect(screen.getByRole('alert').textContent).toBe(
-      'Your session expired. Sign in again.',
+      'Too many requests. Try again in a moment.',
     )
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
     expect(loadMore).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['a 401', new DataApiError({ status: 401, body: null, url: 'x' })],
+    [
+      'a spent monthly budget',
+      new DataApiError({
+        status: 429,
+        body: { error: 'throttled', reason: 'quota_exhausted' },
+        url: 'x',
+      }),
+    ],
+  ])(
+    'offers neither Load more nor Refresh after %s on the next page',
+    (_, loadMoreError) => {
+      render(<History feed={ready({ hasMore: true, loadMoreError })} />)
+      expect(screen.getByText('Sent USDC')).toBeDefined()
+      expect(screen.getByRole('alert')).toBeDefined()
+      expect(
+        screen.queryByRole('button', { name: /Load more|Refresh|Retry/ }),
+      ).toBeNull()
+    },
+  )
+
+  it('disables Load more while a refresh runs, which would cancel it', () => {
+    render(<History feed={ready({ hasMore: true, refreshing: true })} />)
+    const button = screen.getByRole('button', { name: 'Load more' })
+    expect((button as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('disables Refresh while the next page loads, which it would cancel', () => {
+    render(<History feed={ready({ hasMore: true, loadingMore: true })} />)
+    const button = screen.getByRole('button', { name: 'Refresh' })
+    expect((button as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('makes rows with a transaction selectable', () => {
