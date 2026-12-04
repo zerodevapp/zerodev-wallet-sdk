@@ -460,6 +460,9 @@ importers:
       '@zerodev/wallet-react':
         specifier: workspace:*
         version: link:../react
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.6
     devDependencies:
       '@tanstack/react-query':
         specifier: 5.101.2
@@ -485,9 +488,6 @@ importers:
       wagmi:
         specifier: 3.7.0
         version: 3.7.0(@coinbase/wallet-sdk@4.3.6(@types/react@19.2.17)(bufferutil@4.1.0)(react@19.2.3)(typescript@5.9.3)(use-sync-external-store@1.7.0(react@19.2.3))(utf-8-validate@5.0.10)(zod@4.6.6))(@safe-global/safe-apps-provider@0.18.6(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))(@safe-global/safe-apps-sdk@9.1.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))(@tanstack/query-core@5.101.2)(@tanstack/react-query@5.101.2(react@19.2.3))(@types/react@19.2.17)(@walletconnect/ethereum-provider@2.23.2(@types/react@19.2.17)(bufferutil@4.1.0)(react@19.2.3)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))(porto@0.2.35)(react@19.2.3)(typescript@5.9.3)(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))
-      zod:
-        specifier: 4.6.6
-        version: 4.6.6
 
   packages/react:
     dependencies:
