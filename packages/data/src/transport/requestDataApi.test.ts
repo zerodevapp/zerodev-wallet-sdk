@@ -1,5 +1,6 @@
 import { buildDataApiPayload } from '@zerodev/data-api-stamp'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DataApiNetworkError } from '../errors.js'
 import { requestDataApiGet } from './requestDataApi.js'
 
 const WALLET_ADDRESS = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045'
@@ -71,6 +72,43 @@ describe('requestDataApiGet', () => {
     )
     expect(JSON.parse(stamp.mock.calls[0]?.[0] ?? '{}')).toMatchObject({
       walletAddress: WALLET_ADDRESS,
+    })
+  })
+
+  describe('when the connection breaks while the body is read', () => {
+    function requestWithBodyFailure(failure: Error) {
+      const response = new Response(null)
+      vi.spyOn(response, 'text').mockRejectedValue(failure)
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => response),
+      )
+      return requestDataApiGet({
+        baseUrl: 'https://data.example',
+        environment: 'mainnet',
+        path: '/v1/me/transaction-history',
+        projectId: 'project-1',
+        query: {},
+        stamper: {
+          stamp: async () => ({
+            stampHeaderName: 'X-Stamp',
+            stampHeaderValue: 'signed',
+          }),
+        },
+        walletAddress: WALLET_ADDRESS,
+      })
+    }
+
+    it('reports a network error, which the retry policy retries', async () => {
+      await expect(
+        requestWithBodyFailure(new TypeError('terminated')),
+      ).rejects.toBeInstanceOf(DataApiNetworkError)
+    })
+
+    it('passes a cancellation through unchanged', async () => {
+      const aborted = new DOMException('aborted', 'AbortError')
+
+      await expect(requestWithBodyFailure(aborted)).rejects.toBe(aborted)
     })
   })
 })

@@ -91,17 +91,18 @@ export async function requestDataApiGet(
   headers.set(stamp.stampHeaderName, stamp.stampHeaderValue)
 
   let response: Response
+  let body: unknown
   try {
     response = await fetch(url, {
       method: 'GET',
       headers,
       ...(parameters.signal === undefined ? {} : { signal: parameters.signal }),
     })
+    body = await parseResponseBody(response)
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') throw error
     throw new DataApiNetworkError(error)
   }
-  const body = await parseResponseBody(response)
 
   if (!response.ok) {
     const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'))
