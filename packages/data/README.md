@@ -3,8 +3,9 @@
 Signed ZeroDev Data API queries and TanStack Query hooks. Install this package
 only when an application uses Data API features; `wallet-core` and
 `wallet-react` do not import it. Its peer dependencies are `wagmi`,
-`@tanstack/react-query`, and the ZeroDev wallet packages. It ships its own
-`zod` 4 for the shared contract's schemas, so a host on zod 3 is unaffected.
+`@tanstack/react-query` 5.100.0 or later, and the ZeroDev wallet packages. It
+ships its own `zod` 4 for the shared contract's schemas, so a host on zod 3 is
+unaffected.
 
 ## Transaction history
 
@@ -93,6 +94,43 @@ async function send() {
 With `wallet_sendCalls`, wait for the receipt's `transactionHash`, not the call
 id. Both methods need a Data API that supports `fresh`; an older one answers
 400.
+
+### Using your own query
+
+`useTransactionHistory` applies a retry policy that never retries a 401 or a
+spent monthly budget, and retries a network failure or a 502 twice. To call
+`getTransactionHistory` from your own TanStack query, pass the same policy:
+
+```ts
+import {
+  getTransactionHistory,
+  transactionHistoryRetry,
+  transactionHistoryRetryDelay,
+} from '@zerodev/wallet-data'
+
+useQuery({
+  queryKey: ['my-history', address],
+  queryFn: ({ signal }) => getTransactionHistory(config, { baseUrl, signal }),
+  retry: transactionHistoryRetry,
+  retryDelay: transactionHistoryRetryDelay,
+})
+```
+
+To reset or invalidate the hook's cache, build its key with
+`transactionHistoryQueryKey` from the same values the hook receives. Treat the
+returned array as opaque: its contents can change between releases.
+
+```ts
+import { transactionHistoryQueryKey } from '@zerodev/wallet-data'
+
+queryClient.resetQueries({
+  queryKey: transactionHistoryQueryKey({
+    baseUrl,
+    walletAddress: address,
+    environment: 'mainnet',
+  }),
+})
+```
 
 The Data API origin is required while this feature is in private preview. A URL
 embedded in a browser or React Native application is observable and should be
