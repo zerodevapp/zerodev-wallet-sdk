@@ -86,7 +86,7 @@
   "dependencies": {
     "@zerodev/data-api-contract": "https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@68acdb5",
     "@zerodev/data-api-stamp": "https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@68acdb5",
-    "zod": "^4.1.0"
+    "zod": "^4.6.6"
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.0.0",
