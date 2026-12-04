@@ -1,15 +1,10 @@
 import type { Config } from 'wagmi'
+import { afterReconnectSettles } from '../shared/utils/afterReconnectSettles'
 import { equalsIgnoreCase } from '../shared/utils/common'
 
 /** How long after the Solana connect settles to keep watching for a late
  * adoption (the wallet's EVM provider emits its accounts asynchronously). */
 const GRACE_MS = 1500
-
-/** How long to wait for wagmi's reload reconnect to begin before taking the
- * page to have none: the host's provider has `reconnectOnMount` off, or it
- * ran to the end before the guard mounted. It otherwise begins within
- * microtasks of wagmi's mount. */
-const RECONNECT_START_MS = 1000
 
 /** Connector uids the host is connecting on purpose right now. */
 const pendingExplicitEvmConnections = new Set<string>()
@@ -278,40 +273,6 @@ async function wasConnectedAtLoad(
 ): Promise<boolean> {
   const list = await restored
   return list?.some((c) => equalsIgnoreCase(c.name, walletName)) ?? false
-}
-
-/**
- * Run `fn` once wagmi's reload reconnect has settled: it reports
- * `connecting` or `reconnecting` while sweeping the connectors and a settled
- * status after. A page with no sweep (the host turned `reconnectOnMount`
- * off, or it ended before this mounted) runs `fn` after a short wait.
- */
-function afterReconnectSettles(config: Config, fn: () => void): () => void {
-  const isSettled = (status: Config['state']['status']) =>
-    status === 'connected' || status === 'disconnected'
-  let sweeping = !isSettled(config.state.status)
-  const stop = () => {
-    unsubscribe()
-    clearTimeout(timer)
-  }
-  const unsubscribe = config.subscribe(
-    (s) => s.status,
-    (status) => {
-      if (!isSettled(status)) {
-        sweeping = true
-        return
-      }
-      if (!sweeping) return
-      stop()
-      fn()
-    },
-  )
-  const timer = setTimeout(() => {
-    if (sweeping) return
-    stop()
-    fn()
-  }, RECONNECT_START_MS)
-  return stop
 }
 
 /**

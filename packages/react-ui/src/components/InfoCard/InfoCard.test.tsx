@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { InfoCard } from './index'
@@ -60,6 +60,42 @@ describe('InfoCard', () => {
   })
 
   describe('chainIconUrl', () => {
+    it('draws imageFallback in the tile when there is no image', () => {
+      const { container } = render(
+        <InfoCard title="My Title" imageFallback="TST" imageStyle="filled" />,
+      )
+      expect(screen.getByText('TST')).toBeDefined()
+      expect(container.querySelector('img')).toBeNull()
+    })
+
+    it('does not draw imageFallback over an image that loads', () => {
+      render(
+        <InfoCard
+          title="My Title"
+          imageSource="https://x/a.png"
+          imageFallback="TST"
+        />,
+      )
+      expect(screen.queryByText('TST')).toBeNull()
+    })
+
+    it.each(['contained', 'filled'] as const)(
+      'switches to imageFallback when a %s image fails to load',
+      (imageStyle) => {
+        const { container } = render(
+          <InfoCard
+            title="My Title"
+            imageSource="https://x/broken.png"
+            imageFallback="TST"
+            imageStyle={imageStyle}
+          />,
+        )
+        fireEvent.error(container.querySelector('img') as Element)
+        expect(container.querySelector('img')).toBeNull()
+        expect(screen.getByText('TST')).toBeDefined()
+      },
+    )
+
     it('renders the chain badge overlay when provided', () => {
       const { container } = render(
         <InfoCard

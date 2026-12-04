@@ -32,6 +32,7 @@
     "!src/**/*.test.tsx",
     "!src/**/*.stories.ts",
     "!src/**/*.stories.tsx",
+    "!src/**/__stories__/**",
     "!.changeset"
   ],
   "scripts": {
@@ -66,10 +67,11 @@
     "@walletconnect/ethereum-provider": "^2.21.1",
     "@walletconnect/universal-provider": "^2.21.1",
     "@zerodev/react-ui": "workspace:*",
+    "@zerodev/wallet-data": "workspace:*",
     "zustand": "^5.0.3"
   },
   "peerDependencies": {
-    "@tanstack/react-query": "^5.0.0",
+    "@tanstack/react-query": "^5.100.0",
     "@wagmi/core": "^2.22.0 || ^3.0.0",
     "@zerodev/wallet-core": "workspace:*",
     "@zerodev/wallet-react": "workspace:*",
