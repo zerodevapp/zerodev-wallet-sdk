@@ -352,7 +352,7 @@ describe('createServerWalletAddress', () => {
     const call = firstCall<CreateAddressBody>(request)
     const outer = verifyLikeKms(
       call.headers['X-Agent-Stamp']!,
-      canonicalizeEx(call.body),
+      kmsPostBytes('project/server-wallet/wallet-addresses', call.body),
     )
     const inner = verifyLikeKms(
       call.body.stamp.stampHeaderValue,
@@ -394,7 +394,9 @@ describe('createServerWalletAddress', () => {
       .mocked(stamper.stamp)
       .mock.calls.map(([payload]) => payload)
     expect(innerPayload).toBe(activity)
-    expect(outerPayload).toBe(canonicalizeEx(call.body))
+    expect(outerPayload).toBe(
+      kmsPostBytes('project/server-wallet/wallet-addresses', call.body),
+    )
 
     expect(call.path).toBe('project/server-wallet/wallet-addresses')
     expect(call.method).toBe('POST')
