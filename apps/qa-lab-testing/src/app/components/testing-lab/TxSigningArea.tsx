@@ -18,6 +18,13 @@ import { SignMessagePresetTest } from "./SignMessagePresetTest";
 import { SignTypedDataInvalidTest } from "./SignTypedDataInvalidTest";
 import { SignTypedDataTest } from "./SignTypedDataTest";
 import { SolanaSigningTest } from "./SolanaSigningTest";
+import {
+  BurnTest,
+  Erc1155Test,
+  PayableCallTest,
+  SwapTest,
+  WethWrapTest,
+} from "./ContractCallTests";
 import { WatchAssetTest } from "./WatchAssetTest";
 
 /**
@@ -50,6 +57,11 @@ const AREA_CASES: Record<string, React.ComponentType[]> = {
     Erc721ContractTest,
     HelloWorldContractTest,
     RevertAfterTest,
+    Erc1155Test,
+    WethWrapTest,
+    SwapTest,
+    BurnTest,
+    PayableCallTest,
   ],
   rpc: [RpcReadTests, WatchAssetTest, ChainMethodsTest],
   session: [SessionExpiryTest],
