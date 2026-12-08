@@ -8,7 +8,9 @@ export type GetOAuthLoginUrlParameters = {
   /**
    * The session public key (compressed P-256 hex, lowercase, with or
    * without `0x` prefix). The backend embeds `sha256(utf8(hex))` as the
-   * OIDC `nonce` so the SDK can verify the URL was minted for this key.
+   * `nonce` on the login URL. An OIDC provider (Google) copies it into the
+   * ID token, so the SDK can verify the URL was minted for this key. X
+   * ignores it.
    */
   publicKey: string
   /**
@@ -26,8 +28,9 @@ export type GetOAuthLoginUrlReturnType = string
  *
  * The SDK must verify the returned URL's `nonce` against
  * `sha256(utf8(publicKey))` (and the host belongs to the provider)
- * before opening it in a popup — the backend is not a trusted party.
- * See audit finding TOB-KMS-1.
+ * before opening it in a popup. For an OIDC provider this binds the flow to
+ * the SDK's own key even when the backend is dishonest (audit finding
+ * TOB-KMS-1); for X it checks the host and the claimed key only.
  */
 export async function getOAuthLoginUrl(
   client: Client,

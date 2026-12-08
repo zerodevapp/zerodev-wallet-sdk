@@ -75,9 +75,9 @@ export function verifyGoogleLoginUrl(
  * - the `nonce` query param is missing or doesn't equal
  *   `generateOAuthNonce(publicKey)`.
  *
- * The backend sets the nonce for every provider, so the pubkey binding
- * described on `verifyGoogleLoginUrl` holds for X as well: Turnkey embeds the
- * nonce in the OIDC token it mints and checks it at login.
+ * X ignores `nonce` on the authorize URL; the backend binds the token to the
+ * key at code exchange. So for X this check only shows the page is on x.com
+ * and that the backend claims this key.
  */
 export function verifyXLoginUrl(loginUrl: string, publicKey: string): void {
   let parsed: URL
