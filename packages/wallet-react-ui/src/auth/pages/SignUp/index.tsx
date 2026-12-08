@@ -189,7 +189,6 @@ function SignUpDefault(props: Omit<SignUpRootProps, 'children'>) {
       <SignUpPasskey />
       <SignUpDivider />
       <SignUpGoogle />
-      <SignUpX />
       <SignUpEmail />
     </SignUpRoot>
   )
