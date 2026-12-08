@@ -31,7 +31,7 @@ export function generateOAuthNonce(publicKey: string): string {
  * Verify a Google OAuth login URL returned by the doorway-kms backend.
  *
  * Throws if:
- * - the URL is malformed,
+ * - the URL is malformed or its scheme isn't `https:`,
  * - the host isn't `accounts.google.com`,
  * - the `nonce` query param is missing or doesn't equal
  *   `generateOAuthNonce(publicKey)`.
@@ -50,6 +50,9 @@ export function verifyGoogleLoginUrl(
   } catch {
     throw new Error('login URL is not a valid URL')
   }
+  if (parsed.protocol !== 'https:') {
+    throw new Error(`login URL must be https, got ${parsed.protocol}`)
+  }
   if (parsed.host !== GOOGLE_OAUTH_HOST) {
     throw new Error(
       `login URL host mismatch: expected ${GOOGLE_OAUTH_HOST}, got ${parsed.host}`,
@@ -67,7 +70,7 @@ export function verifyGoogleLoginUrl(
  * Verify an X OAuth login URL returned by the doorway-kms backend.
  *
  * Throws if:
- * - the URL is malformed,
+ * - the URL is malformed or its scheme isn't `https:`,
  * - the host isn't `x.com` or the path isn't `/i/oauth2/authorize`,
  * - the `nonce` query param is missing or doesn't equal
  *   `generateOAuthNonce(publicKey)`.
@@ -82,6 +85,9 @@ export function verifyXLoginUrl(loginUrl: string, publicKey: string): void {
     parsed = new URL(loginUrl)
   } catch {
     throw new Error('login URL is not a valid URL')
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error(`login URL must be https, got ${parsed.protocol}`)
   }
   if (parsed.host !== X_OAUTH_HOST) {
     throw new Error(

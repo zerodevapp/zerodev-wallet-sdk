@@ -102,6 +102,19 @@ describe('verifyGoogleLoginUrl', () => {
       /not a valid URL/,
     )
   })
+
+  it('throws when the scheme is not https', () => {
+    // A javascript: URL parses with the right host and nonce; assigned to a
+    // popup's location it would run as the app's origin.
+    const url = `javascript://accounts.google.com/o/oauth2/v2/auth?nonce=${validNonce}&a=%0Aalert(1)`
+    expect(() => verifyGoogleLoginUrl(url, publicKey)).toThrow(/must be https/)
+    expect(() =>
+      verifyGoogleLoginUrl(
+        `http://accounts.google.com/o/oauth2/v2/auth?nonce=${validNonce}`,
+        publicKey,
+      ),
+    ).toThrow(/must be https/)
+  })
 })
 
 describe('verifyXLoginUrl', () => {
@@ -119,6 +132,18 @@ describe('verifyXLoginUrl', () => {
 
   it('throws on a malformed URL', () => {
     expect(() => verifyXLoginUrl('not a url', pubKey)).toThrow(/valid URL/)
+  })
+
+  it('throws when the scheme is not https', () => {
+    expect(() =>
+      verifyXLoginUrl(
+        `javascript://x.com/i/oauth2/authorize?nonce=${nonce}&a=%0Aalert(1)`,
+        pubKey,
+      ),
+    ).toThrow(/must be https/)
+    expect(() =>
+      verifyXLoginUrl(`http://x.com/i/oauth2/authorize?nonce=${nonce}`, pubKey),
+    ).toThrow(/must be https/)
   })
 
   it('throws when nonce is missing', () => {
