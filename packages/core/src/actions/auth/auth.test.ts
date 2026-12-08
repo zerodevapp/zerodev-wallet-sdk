@@ -5,7 +5,6 @@ import { authenticateWithOAuth } from './authenticateWithOAuth.js'
 import { getAuthenticators } from './getAuthenticators.js'
 import { getOAuthLoginUrl } from './getOAuthLoginUrl.js'
 import { getWhoami } from './getWhoami.js'
-import { getXLoginUrl } from './getXLoginUrl.js'
 import { loginWithStamp } from './loginWithStamp.js'
 import { logout } from './logout.js'
 import { registerWithPasskey } from './registerWithPasskey.js'
@@ -544,31 +543,6 @@ describe('getWhoami', () => {
         projectId: 'proj-456',
       }),
     ).rejects.toThrow('Unauthorized')
-  })
-})
-
-describe('getXLoginUrl', () => {
-  it('GETs /oauth/x/login-url with correct query string', async () => {
-    let captured: { path: string; method: string | undefined } | undefined
-    const mockClient = createMockClient(async (params) => {
-      captured = { path: params.path, method: params.method }
-      return 'https://x.com/i/oauth2/authorize?nonce=abc'
-    })
-
-    const result = await getXLoginUrl(mockClient, {
-      projectId: 'proj-123',
-      publicKey: '0xABCDEF1234567890',
-      returnTo: 'https://app.example.com/cb?foo=bar',
-    })
-
-    expect(result).toBe('https://x.com/i/oauth2/authorize?nonce=abc')
-    expect(captured?.method).toBe('GET')
-    const [path, qs] = (captured?.path ?? '').split('?')
-    expect(path).toBe('oauth/x/login-url')
-    const params = new URLSearchParams(qs)
-    expect(params.get('project_id')).toBe('proj-123')
-    expect(params.get('pub_key')).toBe('abcdef1234567890')
-    expect(params.get('return_to')).toBe('https://app.example.com/cb?foo=bar')
   })
 })
 
