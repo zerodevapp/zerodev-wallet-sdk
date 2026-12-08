@@ -123,5 +123,8 @@ export function verifyOAuthLoginUrl(
     case OAUTH_PROVIDERS.X:
       verifyXLoginUrl(loginUrl, publicKey)
       return
+    default: {
+      throw new Error(`unsupported OAuth provider: ${String(provider)}`)
+    }
   }
 }

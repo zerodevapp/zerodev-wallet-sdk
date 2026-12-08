@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   generateOAuthNonce,
   OAUTH_PROVIDERS,
+  type OAuthProvider,
   verifyGoogleLoginUrl,
   verifyOAuthLoginUrl,
   verifyXLoginUrl,
@@ -208,5 +209,16 @@ describe('verifyOAuthLoginUrl', () => {
         pubKey,
       ),
     ).toThrow(/nonce does not match/)
+  })
+
+  it('throws for a provider without a verifier', () => {
+    // A JS caller or a cast can pass a provider the type does not allow.
+    expect(() =>
+      verifyOAuthLoginUrl(
+        'github' as OAuthProvider,
+        `https://github.com/login/oauth/authorize?nonce=${nonce}`,
+        pubKey,
+      ),
+    ).toThrow(/unsupported OAuth provider: github/)
   })
 })
