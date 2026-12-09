@@ -140,6 +140,144 @@ export const TEST_HELLO_WORLD = {
 };
 
 /**
+ * ABI for RevertAfter — a call that passes gas estimation and reverts once
+ * mined. `revertAfter(deadline)` reverts when `block.timestamp > deadline`, so
+ * passing the latest block's timestamp succeeds in simulation (run against
+ * that block) and fails in the later block that mines it.
+ */
+export const revertAfterAbi = parseAbi([
+  "function revertAfter(uint256 deadline)",
+  "event Passed(address indexed caller, uint256 deadline, uint256 timestamp)",
+  "error DeadlinePassed(uint256 deadline, uint256 timestamp)",
+]);
+
+/** Produces a transaction that fails on chain (the history's "Failed" state). */
+export const TEST_REVERT_AFTER = {
+  key: "test-revert-after",
+  name: "RevertAfter",
+  kind: "custom" as const,
+  addresses: {
+    [arbitrumSepolia.id]: "0xBF750314623f3e4196f1b3Ed03ea9d996474d4B7" as Address,
+    [sepolia.id]: "0x3cC48D841C10AFe815b0EA61623e2FB05987e087" as Address,
+  },
+  abi: revertAfterAbi,
+};
+
+/** ABI for TestERC1155: open mints plus the standard ERC-1155 writes. */
+export const testErc1155Abi = parseAbi([
+  "function balanceOf(address account, uint256 id) view returns (uint256)",
+  "function isApprovedForAll(address account, address operator) view returns (bool)",
+  "function mint(address to, uint256 id, uint256 amount)",
+  "function mintBatch(address to, uint256[] ids, uint256[] amounts)",
+  "function safeTransferFrom(address from, address to, uint256 id, uint256 value, bytes data)",
+  "function safeBatchTransferFrom(address from, address to, uint256[] ids, uint256[] values, bytes data)",
+  "function setApprovalForAll(address operator, bool approved)",
+]);
+
+/** ERC-1155 for single transfer, batch transfer and approval-for-all rows. */
+export const TEST_ERC1155 = {
+  key: "test-erc1155",
+  name: "Test ERC1155",
+  kind: "custom" as const,
+  addresses: {
+    [arbitrumSepolia.id]: "0x3Ce4EC21D334779b1Eb4a12fEaC83F88B4f9B526" as Address,
+    [sepolia.id]: "0x5AD2e689d1a4676c89241B509Cc482De1C63eb1A" as Address,
+  },
+  abi: testErc1155Abi,
+};
+
+/**
+ * ABI for TestWETH9, a WETH9 port: wrap and unwrap emit only Deposit and
+ * Withdrawal, never Transfer, same as the real WETH9.
+ */
+export const testWethAbi = parseAbi([
+  "function name() view returns (string)",
+  "function symbol() view returns (string)",
+  "function decimals() view returns (uint8)",
+  "function balanceOf(address account) view returns (uint256)",
+  "function deposit() payable",
+  "function withdraw(uint256 wad)",
+  "event Deposit(address indexed dst, uint256 wad)",
+  "event Withdrawal(address indexed src, uint256 wad)",
+]);
+
+/** Test Wrapped Ether (TWETH), for deposit and withdraw rows. */
+export const TEST_WETH = {
+  key: "test-weth",
+  name: "Test Wrapped Ether (TWETH)",
+  kind: "erc20" as const,
+  addresses: {
+    [arbitrumSepolia.id]: "0xB25A6ae8F5a08525d99AB2e1832f11979Dc8d84e" as Address,
+    [sepolia.id]: "0xB3014322d933d5b396575Ba30EBddBC5CE89d659" as Address,
+  },
+  abi: testWethAbi,
+};
+
+/** ABI for TestBurnableERC20: the test ERC20 plus burn. */
+export const testBurnableErc20Abi = parseAbi([
+  "function name() view returns (string)",
+  "function symbol() view returns (string)",
+  "function decimals() view returns (uint8)",
+  "function balanceOf(address account) view returns (uint256)",
+  "function mint(address to, uint256 amount)",
+  "function approve(address spender, uint256 value) returns (bool)",
+  "function burn(uint256 value)",
+]);
+
+/** Burnable Test Token (BTST), for burn rows and one side of TestSwap. */
+export const TEST_BURNABLE_ERC20 = {
+  key: "test-burnable-erc20",
+  name: "Burnable Test Token (BTST)",
+  kind: "erc20" as const,
+  addresses: {
+    [arbitrumSepolia.id]: "0x5b34Bb4cfeb4530D70Ca79eF7F5cD4Cb872a6247" as Address,
+    [sepolia.id]: "0xc707054cdc1930Eab467F4Edce7443cB45505d57" as Address,
+  },
+  abi: testBurnableErc20Abi,
+};
+
+/**
+ * ABI for TestSwap: fixed 1:1 between TST and BTST, paid out of the pool's
+ * reserves so the caller sees a Transfer out and a Transfer in.
+ */
+export const testSwapAbi = parseAbi([
+  "function tokenA() view returns (address)",
+  "function tokenB() view returns (address)",
+  "function swap(address tokenIn, uint256 amountIn) returns (uint256 amountOut)",
+  "event Swap(address indexed sender, address indexed tokenIn, address indexed tokenOut, uint256 amountIn, uint256 amountOut)",
+]);
+
+/** Two-sided trade between TEST_ERC20 (TST) and TEST_BURNABLE_ERC20 (BTST). */
+export const TEST_SWAP = {
+  key: "test-swap",
+  name: "TestSwap (TST/BTST)",
+  kind: "custom" as const,
+  addresses: {
+    [arbitrumSepolia.id]: "0x5aeB8a784F3e1414fc84ECC6B59E2c0A59e52432" as Address,
+    [sepolia.id]: "0x5b34Bb4cfeb4530D70Ca79eF7F5cD4Cb872a6247" as Address,
+  },
+  abi: testSwapAbi,
+};
+
+/** ABI for TestPayable: a call that carries ETH and emits an event. */
+export const testPayableAbi = parseAbi([
+  "function pay(string memo) payable",
+  "event Paid(address indexed payer, uint256 value, string memo)",
+]);
+
+/** A contract call that moves value. */
+export const TEST_PAYABLE = {
+  key: "test-payable",
+  name: "TestPayable",
+  kind: "custom" as const,
+  addresses: {
+    [arbitrumSepolia.id]: "0xc2B25F333BedFD66B1C352fbe496e616f0701b22" as Address,
+    [sepolia.id]: "0xBF750314623f3e4196f1b3Ed03ea9d996474d4B7" as Address,
+  },
+  abi: testPayableAbi,
+};
+
+/**
  * The NFT `zerodev-signer-demo` mints against, kept so the lab exercises the
  * same target the demo did rather than only the lab's own ERC721.
  *
@@ -163,6 +301,12 @@ export const TEST_CONTRACTS: TestContract[] = [
   TEST_ERC20,
   TEST_ERC721,
   TEST_HELLO_WORLD,
+  TEST_REVERT_AFTER,
+  TEST_ERC1155,
+  TEST_WETH,
+  TEST_BURNABLE_ERC20,
+  TEST_SWAP,
+  TEST_PAYABLE,
 ];
 
 export const getContractsByKind = (kind: TestContractKind): TestContract[] =>
