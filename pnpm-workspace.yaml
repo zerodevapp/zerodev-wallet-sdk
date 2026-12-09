@@ -26,9 +26,10 @@ overrides:
   # @expo/cli and @expo/code-signing-certificates declare ^1.4.0.
   'node-forge@<1.4.4': '^1.4.4'
   # ws 8.23.0 caps the pong frames it buffers for a peer that floods pings and
-  # stops reading (GHSA-37g9-w4hg-h9qr). viem pins ws 8.21.0 exactly, through
-  # its latest release (2.58.8, verified 2026-12-02), so no viem bump moves it.
-  # Remove once viem pins ws >=8.23.0.
+  # stops reading (GHSA-37g9-w4hg-h9qr). viem pins ws 8.21.0 exactly through
+  # 2.58.8 and moved to 8.23.1 in 2.58.10 (verified 2026-12-09), which is above
+  # the 2.55.5 ceiling set at the top of this block. Remove once that viem
+  # override reaches >=2.58.10.
   'ws@>=8.0.0 <8.23.0': '^8.23.0'
 
 # Security: Only install packages that are at least 24 hours old (1440 minutes)
@@ -39,7 +40,7 @@ minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@zerodev/*'
 
-# Acknowledged audit findings we cannot fix by bumping (verified 2026-12-02).
+# Acknowledged audit findings we cannot fix by bumping (verified 2026-12-09).
 # All are pinned by upstream packages or have no patched release. Re-check when
 # the named upstream moves; remove the entry once the finding no longer applies.
 auditConfig:
@@ -77,6 +78,17 @@ auditConfig:
     # lists come from that tooling, never from user input. @expo/cli dropped
     # glob in 58.1.20. Remove once expo-example moves to Expo SDK 58.
     - GHSA-qxr8-q827-836c
+    # glob drops an absolute `ignore` pattern when the `root` or `cwd` path
+    # contains braces (moderate), patched only in >=14.0.6 (verified
+    # 2026-12-09). No 13.x or 7.x release has the fix. Two copies: 13.0.7 under
+    # the Expo SDK 56 tooling above, and 7.2.3 under react-native 0.83.x (through
+    # 0.83.10, `^7.1.1`), @react-native/codegen, rimraf 3 and test-exclude 6.
+    # All of it is dev tooling. The Expo callers (@expo/cli, @expo/config-plugins,
+    # @expo/fingerprint, @expo/metro-config) pass relative `ignore` patterns, and
+    # the bug needs an absolute one. react-native dropped glob by 0.85.3. Remove
+    # once expo-example moves to Expo SDK 58 and react-native-kit's pinned
+    # react-native 0.83.4 moves to >=0.85.
+    - GHSA-c6wh-w8c3-cv3g
     # minimatch DoS via globparts amplification (moderate), patched only in
     # >=11.0.1 (verified 2026-12-02). Pulled in at ^10 by glob 13 (@expo/cli,
     # see above) and at ^3 by @eslint/eslintrc in qa-lab-testing; both are dev
