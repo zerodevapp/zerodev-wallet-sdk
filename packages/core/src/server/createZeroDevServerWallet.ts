@@ -11,11 +11,21 @@ import {
   type ServerWalletClientConfig,
 } from '../client/createServerWalletClient.js'
 
+/**
+ * @beta Server wallets are in beta. This API can change in any release, and
+ * requests fail with 403 until your team has beta access. To get access, see
+ * https://docs.zerodev.app/wallets/server-wallets/getting-started
+ */
 export type ZeroDevServerWalletConfig = ServerWalletClientConfig & {
   /** The project ID for every request */
   projectId: string
 }
 
+/**
+ * @beta Server wallets are in beta. This API can change in any release, and
+ * requests fail with 403 until your team has beta access. To get access, see
+ * https://docs.zerodev.app/wallets/server-wallets/getting-started
+ */
 export type ZeroDevServerWallet = {
   /** The underlying client, for the raw actions the account is built on. */
   client: ServerWalletClient
@@ -42,6 +52,10 @@ export type ZeroDevServerWallet = {
  * The server counterpart of `createZeroDevWallet`: a process holding an agent
  * key, with no session and no storage. Builds the server wallet client and
  * binds the project to it.
+ *
+ * @beta Server wallets are in beta. This API can change in any release, and
+ * requests fail with 403 until your team has beta access. To get access, see
+ * https://docs.zerodev.app/wallets/server-wallets/getting-started
  */
 export function createZeroDevServerWallet(
   config: ZeroDevServerWalletConfig,

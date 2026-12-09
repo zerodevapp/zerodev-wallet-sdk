@@ -13,12 +13,21 @@ import {
 } from './transports/createTransport.js'
 import type { Client } from './types.js'
 
+/**
+ * @beta Server wallets are in beta. This API can change in any release, and
+ * requests fail with 403 until your team has beta access. To get access, see
+ * https://docs.zerodev.app/wallets/server-wallets/getting-started
+ */
 export type ServerWalletClient = Client<ServerWalletActions, SigningStamper>
 
 /**
  * One of `privateKey` or `stamper` is required. `stamper` wins when both are
  * given: a key held in an HSM or a cloud KMS signs through its own stamper and
  * the raw key never enters the process.
+ *
+ * @beta Server wallets are in beta. This API can change in any release, and
+ * requests fail with 403 until your team has beta access. To get access, see
+ * https://docs.zerodev.app/wallets/server-wallets/getting-started
  */
 export type ServerWalletClientConfig = {
   /** The wallet set's sub-organization ID, returned when the wallet set was registered. */
@@ -45,6 +54,10 @@ export type ServerWalletClientConfig = {
  * transport as the web client; only the stamper in the slot and the bound
  * actions differ. Owner and admin operations are not here: they belong to the
  * dashboard.
+ *
+ * @beta Server wallets are in beta. This API can change in any release, and
+ * requests fail with 403 until your team has beta access. To get access, see
+ * https://docs.zerodev.app/wallets/server-wallets/getting-started
  */
 export function createServerWalletClient(
   config: ServerWalletClientConfig,

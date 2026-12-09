@@ -30,6 +30,10 @@ import type { Client } from '../types.js'
  * seven and
  * lets a 403 report a missing role. The sign actions are the ones the viem
  * adapter needs; a user operation is signed through the account's `signMessage`.
+ *
+ * @beta Server wallets are in beta. This API can change in any release, and
+ * requests fail with 403 until your team has beta access. To get access, see
+ * https://docs.zerodev.app/wallets/server-wallets/getting-started
  */
 export type ServerWalletActions = {
   /** Lists every address in the wallet set. Role: `read`. */
