@@ -293,7 +293,7 @@ describe('TxHistory', () => {
       mockQuery(
         successQuery({
           status: 'error',
-          isRefetchError: true,
+          isRefreshError: true,
           error: new DataApiError({
             status: 429,
             body: { error: 'throttled', reason: 'quota_exhausted' },
