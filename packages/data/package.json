@@ -72,8 +72,7 @@
     "build:types": "tsc --project ./tsconfig.build.json --outDir ./dist/_types --emitDeclarationOnly --declaration --declarationMap",
     "dev": "tsc --watch",
     "typecheck": "tsc --noEmit --project ./tsconfig.build.json",
-    "clean": "rm -rf dist",
-    "prepack": "pnpm run build"
+    "clean": "rm -rf dist"
   },
   "keywords": [
     "zerodev",
