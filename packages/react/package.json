@@ -1,6 +1,6 @@
 {
   "name": "@zerodev/wallet-react",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "description": "React hooks for ZeroDev Wallet SDK",
   "repository": {
     "type": "git",
