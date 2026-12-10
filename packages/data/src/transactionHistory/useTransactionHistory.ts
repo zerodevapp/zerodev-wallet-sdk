@@ -3,7 +3,6 @@
 import {
   type InfiniteData,
   type QueryObserverResult,
-  type UseInfiniteQueryOptions,
   type UseInfiniteQueryResult,
   useInfiniteQuery,
   useQueryClient,
@@ -36,6 +35,18 @@ type ConfigParameter<config extends Config = Config> = {
 type PageParam = string | null
 type QueryKey = ReturnType<typeof transactionHistoryQueryKey>
 type QueryData = InfiniteData<TransactionHistoryResponse, PageParam>
+// The options are read off useInfiniteQuery itself: its five type parameters
+// are the same in every TanStack Query 5, while UseInfiniteQueryOptions took a
+// sixth until 5.80.0.
+type QueryOptions = Parameters<
+  typeof useInfiniteQuery<
+    TransactionHistoryResponse,
+    Error,
+    QueryData,
+    QueryKey,
+    PageParam
+  >
+>[0]
 
 const WAIT_FOR_TRANSACTION_DELAYS_MS = [
   2_000, 3_000, 5_000, 8_000, 13_000, 20_000,
@@ -211,13 +222,7 @@ export declare namespace useTransactionHistory {
     environment?: DataApiEnvironment
     query?:
       | Omit<
-          UseInfiniteQueryOptions<
-            TransactionHistoryResponse,
-            Error,
-            QueryData,
-            QueryKey,
-            PageParam
-          >,
+          QueryOptions,
           'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
         >
       | undefined
