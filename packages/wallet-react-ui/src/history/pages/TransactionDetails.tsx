@@ -18,6 +18,7 @@ import type {
 } from '@zerodev/wallet-data'
 import { shortenHex } from '../../shared/utils/common'
 import { AssetFallbackMark, AssetStack } from '../components/AssetFallback'
+import { ChainIcon } from '../components/ChainIcon'
 import { TX_HISTORY_STATUS_COLOR } from '../components/TxHistoryItem'
 import { formatDateTime, formatUsd } from '../utils/format'
 import { type MovementLine, movementLines } from '../utils/movementLines'
@@ -281,14 +282,7 @@ function ChainValue({
 }) {
   return (
     <span className="zd:inline-flex zd:items-center zd:gap-1.5">
-      {chain.iconUri && (
-        <img
-          src={chain.iconUri}
-          alt=""
-          aria-hidden
-          className="zd:size-4 zd:rounded-full zd:object-cover"
-        />
-      )}
+      <ChainIcon iconUri={chain.iconUri} className="zd:size-4" />
       <Text>{chain.name}</Text>
     </span>
   )

@@ -111,6 +111,25 @@ describe('InfoCard', () => {
       ])
     })
 
+    it('hides a chain badge that fails to load and keeps the image', () => {
+      const { container } = render(
+        <InfoCard
+          title="My Title"
+          imageSource="https://example.com/token.png"
+          chainIconUrl="https://example.com/chain.png"
+        />,
+      )
+      fireEvent.error(
+        container.querySelector(
+          'img[src="https://example.com/chain.png"]',
+        ) as Element,
+      )
+      const imgs = Array.from(container.querySelectorAll('img'))
+      expect(imgs.map((i) => (i as HTMLImageElement).src)).toEqual([
+        'https://example.com/token.png',
+      ])
+    })
+
     it('renders the chain badge even without a token image', () => {
       const { container } = render(
         <InfoCard

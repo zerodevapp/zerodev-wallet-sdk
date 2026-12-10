@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { TxHistoryStatus } from '../../types'
 import type { AssetFallback, StackedAsset } from '../../utils/toTxHistoryEntry'
 import { AssetFallbackMark, AssetStack } from '../AssetFallback'
+import { ChainIcon } from '../ChainIcon'
 
 export const TX_HISTORY_STATUS_COLOR: Record<TxHistoryStatus, string> = {
   Pending: 'zd:text-brand-primary',
@@ -64,16 +65,10 @@ export function TxHistoryItem({
 
         <div className="zd:flex zd:w-full zd:items-center zd:justify-between zd:gap-2">
           <div className="zd:flex zd:min-w-0 zd:items-center zd:gap-[5px]">
-            {chain.iconUri && (
-              <span className="zd:size-3 zd:shrink-0 zd:overflow-hidden zd:rounded-full zd:bg-bright-primary">
-                <img
-                  src={chain.iconUri}
-                  alt=""
-                  aria-hidden
-                  className="zd:size-full zd:object-cover"
-                />
-              </span>
-            )}
+            <ChainIcon
+              iconUri={chain.iconUri}
+              className="zd:size-3 zd:bg-bright-primary"
+            />
             <Text className="zd:truncate zd:text-body3">{chain.name}</Text>
           </div>
           <Text

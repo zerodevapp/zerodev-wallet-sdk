@@ -74,6 +74,7 @@ function IconWithBadge({
   imageStyle: InfoCardImageStyle
 }) {
   const [failed, setFailed] = useState(false)
+  const [badgeFailed, setBadgeFailed] = useState(false)
   const image = imageSource && !failed ? imageSource : undefined
   const fallback = !image && imageFallback && (
     <span className="zd:absolute zd:inset-0 zd:flex zd:items-center zd:justify-center">
@@ -115,11 +116,12 @@ function IconWithBadge({
           </div>
         )
       )}
-      {chainIconUrl && (
+      {chainIconUrl && !badgeFailed && (
         <div className="zd:absolute zd:right-1 zd:bottom-1 zd:h-3 zd:w-3 zd:overflow-hidden zd:rounded-full zd:bg-bright-primary zd:p-px">
           <img
             src={chainIconUrl}
             alt=""
+            onError={() => setBadgeFailed(true)}
             className="zd:h-full zd:w-full zd:object-contain"
           />
         </div>

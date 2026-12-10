@@ -208,6 +208,36 @@ and the `--zd-*` custom properties; there is no prop.
 See [`@zerodev/react-ui`](../react-ui/README.md#theming) for the modes,
 brands, how to follow the host app's dark mode, and the token names.
 
+### Content Security Policy
+
+The kit's own images are bundled files and `data:` URIs, so the baseline is:
+
+```
+img-src 'self' data:
+```
+
+`<TxHistory />` adds two kinds of request from the user's browser:
+
+| Request | Directive | Hosts |
+| --- | --- | --- |
+| Transaction history | `connect-src` | The Data API origin you pass as `dataApi.baseUrl` |
+| Token, NFT and chain images | `img-src` | Third-party, not a fixed list |
+
+The image URLs come from the Data API's upstream provider. Token and chain
+icons currently load from `cdn.zerion.io` and `chain-icons.s3.amazonaws.com`.
+NFT previews load from wherever the NFT is hosted. To show every image:
+
+```
+img-src 'self' data: https:
+```
+
+With a narrower `img-src` the widget still works. An asset whose image is
+blocked shows its symbol, and a chain whose icon is blocked shows its name
+alone.
+
+Because the browser requests the images directly, those hosts receive the
+user's IP address and can see which token and NFT images were requested.
+
 ## Solana external wallets
 
 The kit connects external Solana wallets beside the EVM side: installed

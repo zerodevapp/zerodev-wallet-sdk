@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { TransactionHistoryTransaction } from '@zerodev/wallet-data'
 import { TRANSACTION_HISTORY_TRANSACTION_FIXTURES as FIXTURES } from '@zerodev/wallet-data/fixtures'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -39,6 +39,20 @@ describe('TransactionDetails', () => {
     expect(screen.getAllByText('Ethereum Sepolia').length).toBeGreaterThan(0)
     expect(screen.getByText('Success')).toBeDefined()
     expect(screen.getByText('Confirmed on Ethereum Sepolia')).toBeDefined()
+  })
+
+  it('hides every chain icon that fails to load and keeps the chain name', () => {
+    const iconUri = 'https://x/chain.png'
+    const { container } = render(
+      <TransactionDetails
+        transaction={{ ...sendTx, chain: { ...sendTx.chain, iconUri } }}
+      />,
+    )
+    const icons = () => container.querySelectorAll(`img[src="${iconUri}"]`)
+    expect(icons().length).toBeGreaterThan(1)
+    for (const icon of Array.from(icons())) fireEvent.error(icon)
+    expect(icons()).toHaveLength(0)
+    expect(screen.getAllByText('Ethereum Sepolia').length).toBeGreaterThan(0)
   })
 
   it('renders a swap hero on the destination side and both cards', () => {

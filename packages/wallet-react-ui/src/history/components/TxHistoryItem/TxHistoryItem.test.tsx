@@ -53,6 +53,21 @@ describe('TxHistoryItem', () => {
       expect(img).not.toBeNull()
     })
 
+    it('hides a chain icon that fails to load and keeps the chain name', () => {
+      const { container } = render(
+        <TxHistoryItem
+          {...baseProps}
+          chain={{ name: 'Arbitrum', iconUri: 'https://x/arb.png' }}
+        />,
+      )
+      fireEvent.error(
+        container.querySelector('img[src="https://x/arb.png"]') as Element,
+      )
+      expect(container.querySelector('img')).toBeNull()
+      expect(container.querySelector('.zd\\:size-3')).toBeNull()
+      expect(screen.getByText('Arbitrum')).toBeDefined()
+    })
+
     it('renders no img element without a chain icon', () => {
       const { container } = render(<TxHistoryItem {...baseProps} />)
       expect(container.querySelector('img')).toBeNull()

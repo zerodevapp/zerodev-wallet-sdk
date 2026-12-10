@@ -100,4 +100,21 @@ describe('TokenSummary badge and secondary line', () => {
       container.querySelector('img[src="https://x/base.png"]'),
     ).not.toBeNull()
   })
+
+  it('hides a badge that fails to load and keeps the logo', () => {
+    const { container } = render(
+      <TokenSummary
+        primaryValue="249.78 USDG"
+        tokenLogoUrl="https://x/usdg.png"
+        badgeLogoUrl="https://x/base.png"
+      />,
+    )
+    fireEvent.error(
+      container.querySelector('img[src="https://x/base.png"]') as Element,
+    )
+    expect(container.querySelector('img[src="https://x/base.png"]')).toBeNull()
+    expect(
+      container.querySelector('img[src="https://x/usdg.png"]'),
+    ).not.toBeNull()
+  })
 })

@@ -48,6 +48,7 @@ export function TokenSummary({
   className,
 }: TokenSummaryProps) {
   const [failed, setFailed] = useState(false)
+  const [badgeFailed, setBadgeFailed] = useState(false)
   const logo = tokenLogoUrl && !failed ? tokenLogoUrl : undefined
   return (
     <div className={cn('zd:relative zd:w-full zd:pt-7', className)}>
@@ -86,11 +87,12 @@ export function TokenSummary({
             </span>
           )
         )}
-        {badgeLogoUrl && (
+        {badgeLogoUrl && !badgeFailed && (
           <img
             src={badgeLogoUrl}
             alt=""
             aria-hidden
+            onError={() => setBadgeFailed(true)}
             className="zd:absolute zd:right-1.5 zd:bottom-1.5 zd:size-5 zd:rounded-full zd:object-cover"
           />
         )}
