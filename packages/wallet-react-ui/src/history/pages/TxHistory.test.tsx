@@ -20,9 +20,9 @@ interface QueryStub {
   error?: Error
   hasNextPage?: boolean
   isFetchingNextPage?: boolean
-  isFetchNextPageError?: boolean
+  isLoadMoreError?: boolean
   isRefetching?: boolean
-  isRefetchError?: boolean
+  isRefreshError?: boolean
   unsupportedWallet?: boolean
 }
 
@@ -37,9 +37,9 @@ function mockQuery(query: QueryStub) {
     refresh,
     hasNextPage: false,
     isFetchingNextPage: false,
-    isFetchNextPageError: false,
+    isLoadMoreError: false,
     isRefetching: false,
-    isRefetchError: false,
+    isRefreshError: false,
     unsupportedWallet: false,
     ...query,
   } as unknown as HistoryQuery)
@@ -154,7 +154,7 @@ describe('TxHistory', () => {
       successQuery({
         status: 'error',
         error: new Error('Next page failed'),
-        isFetchNextPageError: true,
+        isLoadMoreError: true,
       }),
     )
     render(<TxHistory dataApi={dataApi} onClose={() => {}} />)
@@ -204,7 +204,7 @@ describe('TxHistory', () => {
       successQuery({
         status: 'error',
         error: new Error('Refresh failed'),
-        isRefetchError: true,
+        isRefreshError: true,
       }),
     )
     render(<TxHistory dataApi={dataApi} onClose={() => {}} />)
