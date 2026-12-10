@@ -308,6 +308,33 @@ describe('useTransactionHistory', () => {
     expect(result.current.data?.pages).toHaveLength(1)
   })
 
+  it('updates the failure flags for a caller that reads nothing else', async () => {
+    const { result } = renderHook(
+      () => {
+        const history = useTransactionHistory({ baseUrl })
+        return {
+          loaded: history.isSuccess,
+          flags: [history.isLoadMoreError, history.isRefreshError],
+          fetchNextPage: history.fetchNextPage,
+          refetch: history.refetch,
+        }
+      },
+      { wrapper: wrapper() },
+    )
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+
+    h.getTransactionHistory.mockRejectedValue(new Error('down'))
+    await act(async () => {
+      await result.current.fetchNextPage()
+    })
+    await waitFor(() => expect(result.current.flags).toEqual([true, false]))
+
+    await act(async () => {
+      await result.current.refetch()
+    })
+    await waitFor(() => expect(result.current.flags).toEqual([false, true]))
+  })
+
   it('does not retry a spent monthly budget on remount, focus or reconnect', async () => {
     const quota = new DataApiError({
       status: 429,

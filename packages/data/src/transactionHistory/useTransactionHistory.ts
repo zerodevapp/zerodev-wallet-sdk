@@ -174,12 +174,15 @@ export function useTransactionHistory<
   // component to all of them.
   // TanStack tells a failed next page from a failed refetch only from 5.36.0.
   // The query state has carried the direction of the last fetch since 5.0.0.
-  const isLoadMoreError =
-    result.isError &&
-    queryClient.getQueryState(queryKey)?.fetchMeta?.fetchMore?.direction ===
-      'forward'
+  // errorUpdatedAt is read so that a second failure, which leaves isError
+  // true, still re-renders the caller.
+  const failed = result.isError && result.errorUpdatedAt > 0
+  const failedDirection = failed
+    ? queryClient.getQueryState(queryKey)?.fetchMeta?.fetchMore?.direction
+    : undefined
+  const isLoadMoreError = failedDirection === 'forward'
   const isRefreshError =
-    result.isError && result.data !== undefined && !isLoadMoreError
+    failed && result.data !== undefined && failedDirection === undefined
 
   return Object.assign(result, {
     isLoadMoreError,
