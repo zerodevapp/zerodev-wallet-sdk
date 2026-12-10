@@ -114,7 +114,11 @@ export function useTransactionHistory<
     // staleTime stops holding once it has passed, and never holds a query with no
     // data. Without these, every mount and focus after the monthly budget is spent
     // would send another refused request until the next UTC month.
-    retryOnMount: query?.retryOnMount ?? notQuotaExhausted,
+    // retryOnMount takes a function only from TanStack Query 5.100.0, so the
+    // answer is computed here.
+    retryOnMount:
+      query?.retryOnMount ??
+      !isQuotaExhaustedError(queryClient.getQueryState(queryKey)?.error),
     refetchOnMount: query?.refetchOnMount ?? notQuotaExhausted,
     refetchOnWindowFocus: query?.refetchOnWindowFocus ?? notQuotaExhausted,
     refetchOnReconnect: query?.refetchOnReconnect ?? notQuotaExhausted,
