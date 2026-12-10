@@ -46,6 +46,11 @@ Every request sends that account as `X-Wallet-Address`, and the stamp signs it
 as `walletAddress`. The server accepts it only if it is the KMS wallet or the
 Kernel account derived from it.
 
+`imageUri` and `iconUri` on an item are third-party URLs, passed through from
+the Data API's upstream provider. Render them with a fallback: the host can
+be blocked by your Content Security Policy, and an image can be missing.
+Your policy's `connect-src` must include the Data API origin.
+
 ### Filtering by chain
 
 Pass `chainIds` to restrict the feed to specific chains. The filter is part of
