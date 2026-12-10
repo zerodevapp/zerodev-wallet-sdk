@@ -161,7 +161,18 @@ export function useTransactionHistory<
 
   // Spreading `result` would read every tracked property and subscribe the
   // component to all of them.
+  // TanStack tells a failed next page from a failed refetch only from 5.36.0.
+  // The query state has carried the direction of the last fetch since 5.0.0.
+  const isLoadMoreError =
+    result.isError &&
+    queryClient.getQueryState(queryKey)?.fetchMeta?.fetchMore?.direction ===
+      'forward'
+  const isRefreshError =
+    result.isError && result.data !== undefined && !isLoadMoreError
+
   return Object.assign(result, {
+    isLoadMoreError,
+    isRefreshError,
     refresh,
     waitForTransaction,
     unsupportedWallet,
@@ -213,6 +224,18 @@ export declare namespace useTransactionHistory {
   }
 
   type ReturnType = UseInfiniteQueryResult<QueryData, Error> & {
+    /**
+     * `true` when the last `fetchNextPage` failed. The loaded pages stay. Use
+     * this instead of `isFetchNextPageError`, which TanStack Query has only
+     * from 5.36.0.
+     */
+    isLoadMoreError: boolean
+    /**
+     * `true` when a refetch or `refresh()` failed with pages already loaded.
+     * Unlike `isRefetchError` before TanStack Query 5.36.0, it is `false` for
+     * a failed `fetchNextPage`.
+     */
+    isRefreshError: boolean
     /**
      * Refetch every loaded page, fetching page 1 past the server cache. Spends
      * one lookup from the monthly budget.

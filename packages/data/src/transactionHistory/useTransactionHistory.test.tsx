@@ -274,6 +274,40 @@ describe('useTransactionHistory', () => {
     expect(h.getTransactionHistory).toHaveBeenCalledTimes(1)
   })
 
+  it('tells a failed next page from a failed refresh', async () => {
+    const { result } = renderHook(() => useTransactionHistory({ baseUrl }), {
+      wrapper: wrapper(),
+    })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    const fail = async (message: string, run: () => Promise<unknown>) => {
+      h.getTransactionHistory.mockRejectedValue(new Error(message))
+      await act(async () => {
+        await run()
+      })
+      await waitFor(() => expect(result.current.error?.message).toBe(message))
+      return [result.current.isLoadMoreError, result.current.isRefreshError]
+    }
+
+    expect(await fail('1', () => result.current.fetchNextPage())).toEqual([
+      true,
+      false,
+    ])
+    expect(await fail('2', () => result.current.refetch())).toEqual([
+      false,
+      true,
+    ])
+    expect(await fail('3', () => result.current.refresh())).toEqual([
+      false,
+      true,
+    ])
+    expect(await fail('4', () => result.current.fetchNextPage())).toEqual([
+      true,
+      false,
+    ])
+    expect(result.current.data?.pages).toHaveLength(1)
+  })
+
   it('does not retry a spent monthly budget on remount, focus or reconnect', async () => {
     const quota = new DataApiError({
       status: 429,

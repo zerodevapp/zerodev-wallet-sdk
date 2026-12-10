@@ -3,7 +3,7 @@
 Signed ZeroDev Data API queries and TanStack Query hooks. Install this package
 only when an application uses Data API features; `wallet-core` and
 `wallet-react` do not import it. Its peer dependencies are `wagmi`,
-`@tanstack/react-query` 5.100.0 or later, and the ZeroDev wallet packages. It
+`@tanstack/react-query` 5, and the ZeroDev wallet packages. It
 ships its own `zod` 4 for the shared contract's schemas, so a host on zod 3 is
 unaffected.
 
@@ -99,6 +99,11 @@ async function send() {
 With `wallet_sendCalls`, wait for the receipt's `transactionHash`, not the call
 id. Both methods need a Data API that supports `fresh`; an older one answers
 400.
+
+`isLoadMoreError` is `true` when the last `fetchNextPage` failed, and
+`isRefreshError` when a refetch or `refresh()` failed with pages loaded. Use
+them instead of TanStack's `isFetchNextPageError` and `isRefetchError`, which
+tell the two apart only from TanStack Query 5.36.0.
 
 ### Using your own query
 
