@@ -3,7 +3,12 @@
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { type Address, erc20Abi, erc721Abi, formatUnits } from "viem";
 import { useQuery } from "@tanstack/react-query";
-import { useAccount, usePublicClient, useReadContracts } from "wagmi";
+import {
+  useAccount,
+  usePublicClient,
+  useReadContract,
+  useReadContracts,
+} from "wagmi";
 import { cn } from "../../lib/utils";
 import {
   addressOn,
@@ -11,6 +16,7 @@ import {
   isTestContractChain,
   TEST_CONTRACT_CHAIN_NAMES,
   type TestContract,
+  testErc1155Abi,
 } from "./contracts";
 
 function BalanceShell({
@@ -161,6 +167,53 @@ function Erc721BalanceRow({
   );
 }
 
+// ERC-1155 has no per-account total and no way to list held ids, so the row
+// asks for a fixed range: the ids the ERC-1155 case mints by default.
+const ERC1155_IDS = Array.from({ length: 10 }, (_, i) => BigInt(i + 1));
+
+function Erc1155BalanceRow({
+  contract,
+  account,
+  chainId,
+}: {
+  contract: TestContract;
+  account: Address;
+  chainId: number | undefined;
+}) {
+  const address = addressOn(contract, chainId);
+  const { data, refetch, isFetching, isError } = useReadContract({
+    address,
+    abi: testErc1155Abi,
+    functionName: "balanceOfBatch",
+    args: [ERC1155_IDS.map(() => account), ERC1155_IDS],
+    chainId,
+    query: { enabled: Boolean(account && address), refetchInterval: 15_000 },
+  });
+
+  const held = data
+    ?.map((amount, i) => ({ id: ERC1155_IDS[i], amount }))
+    .filter(({ amount }) => amount > BigInt(0));
+  const total = held?.reduce((sum, { amount }) => sum + amount, BigInt(0));
+
+  return (
+    <BalanceShell
+      contract={contract}
+      address={address}
+      value={total != null ? total.toString() : isError ? "error" : "—"}
+      symbol={`in ids 1-${ERC1155_IDS.length}`}
+      onRefresh={() => refetch()}
+      isFetching={isFetching}
+      detail={
+        held && held.length > 0 ? (
+          <span data-testid={`erc1155-ids-${contract.key}`}>
+            {held.map(({ id, amount }) => `#${id} × ${amount}`).join(", ")}
+          </span>
+        ) : undefined
+      }
+    />
+  );
+}
+
 const ID_BATCH = 50;
 const ID_SCAN_LIMIT = 2_000;
 
@@ -208,18 +261,25 @@ function useOwnedTokenIds(
 /**
  * Dynamic balance panel for the Contracts tab — queries the active address's
  * holdings for each deployed test contract (see `contracts.ts`): ERC20 token
- * balance and ERC721 owned-NFT count.
+ * balance, ERC721 owned-NFT count and ERC1155 amounts per id.
  */
 export function ContractBalances() {
   const { address, chain } = useAccount();
   const erc20Contracts = getContractsByKind("erc20");
   const erc721Contracts = getContractsByKind("erc721");
+  const erc1155Contracts = getContractsByKind("erc1155");
 
   // Only flag a mismatch once a chain is actually known — while disconnected
   // the panel shows its "connect a wallet" state instead.
   const unsupportedChain = Boolean(chain && !isTestContractChain(chain.id));
 
-  if (erc20Contracts.length === 0 && erc721Contracts.length === 0) return null;
+  if (
+    erc20Contracts.length === 0 &&
+    erc721Contracts.length === 0 &&
+    erc1155Contracts.length === 0
+  ) {
+    return null;
+  }
 
   return (
     <div className="flex h-full flex-col rounded-lg border border-gray-200 bg-white p-4 sm:p-5">
@@ -228,7 +288,7 @@ export function ContractBalances() {
       </h3>
       <p className="mt-1 text-sm text-gray-500">
         Holdings of the active address for each deployed test contract (ERC20
-        balance, ERC721 owned-NFT count), on{" "}
+        balance, ERC721 owned-NFT count, ERC1155 amounts per id), on{" "}
         <span
           className="font-medium text-gray-700"
           data-testid="contract-balances-chain"
@@ -267,6 +327,14 @@ export function ContractBalances() {
             ))}
             {erc721Contracts.map((contract) => (
               <Erc721BalanceRow
+                key={contract.key}
+                contract={contract}
+                account={address}
+                chainId={chain?.id}
+              />
+            ))}
+            {erc1155Contracts.map((contract) => (
+              <Erc1155BalanceRow
                 key={contract.key}
                 contract={contract}
                 account={address}
