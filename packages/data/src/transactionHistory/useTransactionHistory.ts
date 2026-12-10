@@ -176,9 +176,13 @@ export function useTransactionHistory<
   // The query state has carried the direction of the last fetch since 5.0.0.
   // errorUpdatedAt is read so that a second failure, which leaves isError
   // true, still re-renders the caller.
-  const failed = result.isError && result.errorUpdatedAt > 0
+  // The cache says whether a fetch failed: the result is also in error when
+  // a caller's select throws, and that is not a failed fetch.
+  const state = queryClient.getQueryState(queryKey)
+  const failed =
+    result.isError && result.errorUpdatedAt > 0 && state?.status === 'error'
   const failedDirection = failed
-    ? queryClient.getQueryState(queryKey)?.fetchMeta?.fetchMore?.direction
+    ? state.fetchMeta?.fetchMore?.direction
     : undefined
   const isLoadMoreError = failedDirection === 'forward'
   const isRefreshError =

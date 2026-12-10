@@ -335,6 +335,34 @@ describe('useTransactionHistory', () => {
     await waitFor(() => expect(result.current.flags).toEqual([false, true]))
   })
 
+  it('reports no failed fetch when the caller select throws', async () => {
+    let broken = false
+    const { result } = renderHook(
+      () =>
+        useTransactionHistory({
+          baseUrl,
+          query: {
+            select: (data) => {
+              if (broken) throw new Error('select failed')
+              return data
+            },
+          },
+        }),
+      { wrapper: wrapper() },
+    )
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    broken = true
+    await act(async () => {
+      await result.current.fetchNextPage()
+    })
+    await waitFor(() => expect(result.current.isError).toBe(true))
+
+    expect(result.current.error?.message).toBe('select failed')
+    expect(result.current.isLoadMoreError).toBe(false)
+    expect(result.current.isRefreshError).toBe(false)
+  })
+
   it('does not retry a spent monthly budget on remount, focus or reconnect', async () => {
     const quota = new DataApiError({
       status: 429,
