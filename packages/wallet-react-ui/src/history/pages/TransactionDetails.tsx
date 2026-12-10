@@ -258,6 +258,7 @@ function SideCard({
   const subtitle = secondaryLine(side)
   return (
     <InfoCard
+      truncate
       title={side.text}
       {...(subtitle && { subtitle })}
       {...(side.imageUri && {

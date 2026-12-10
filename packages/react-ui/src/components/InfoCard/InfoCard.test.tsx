@@ -23,6 +23,20 @@ describe('InfoCard', () => {
       render(<InfoCard title="My Title" />)
       expect(screen.queryByText('My Subtitle')).toBeNull()
     })
+
+    it('lets the title and subtitle wrap by default', () => {
+      render(<InfoCard title="My Title" subtitle="My Subtitle" />)
+      expect(screen.getByText('My Title').className).not.toContain('truncate')
+      expect(screen.getByText('My Subtitle').className).not.toContain(
+        'truncate',
+      )
+    })
+
+    it('keeps the title and subtitle on one line with truncate', () => {
+      render(<InfoCard truncate title="My Title" subtitle="My Subtitle" />)
+      expect(screen.getByText('My Title').className).toContain('zd:truncate')
+      expect(screen.getByText('My Subtitle').className).toContain('zd:truncate')
+    })
   })
 
   describe('imageStyle', () => {

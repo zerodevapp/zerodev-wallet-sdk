@@ -19,6 +19,9 @@ export interface InfoCardProps {
   chainIconUrl?: string
   rightElement?: ReactNode
   imageStyle?: InfoCardImageStyle
+  /** Keep the title and subtitle on one line each, ending in an ellipsis.
+   * Without it they wrap. */
+  truncate?: boolean
   className?: string
 }
 
@@ -30,6 +33,7 @@ export function InfoCard({
   chainIconUrl,
   imageStyle = 'contained',
   rightElement,
+  truncate = false,
   className,
 }: InfoCardProps) {
   return (
@@ -39,7 +43,12 @@ export function InfoCard({
         className,
       )}
     >
-      <div className="zd:gap-2 zd:flex zd:min-w-0 zd:flex-row zd:items-center zd:h-[52px]">
+      <div
+        className={cn(
+          'zd:gap-2 zd:flex zd:flex-row zd:items-center zd:h-[52px]',
+          truncate && 'zd:min-w-0',
+        )}
+      >
         {imageSource || imageFallback || chainIconUrl ? (
           <IconWithBadge
             imageStyle={imageStyle}
@@ -48,10 +57,17 @@ export function InfoCard({
             {...(chainIconUrl && { chainIconUrl })}
           />
         ) : null}
-        <div className="zd:flex zd:min-w-0 zd:flex-col">
-          <Text className="zd:truncate zd:text-body1">{title}</Text>
+        <div className={cn('zd:flex zd:flex-col', truncate && 'zd:min-w-0')}>
+          <Text className={cn('zd:text-body1', truncate && 'zd:truncate')}>
+            {title}
+          </Text>
           {subtitle && (
-            <Text className="zd:truncate zd:text-neutral-tertiary">
+            <Text
+              className={cn(
+                'zd:text-neutral-tertiary',
+                truncate && 'zd:truncate',
+              )}
+            >
               {subtitle}
             </Text>
           )}
