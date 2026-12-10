@@ -449,11 +449,11 @@ importers:
   packages/data:
     dependencies:
       '@zerodev/data-api-contract':
-        specifier: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@68acdb5
-        version: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@68acdb5(zod@4.6.6)
+        specifier: ^0.4.0
+        version: 0.4.0(zod@4.6.6)
       '@zerodev/data-api-stamp':
-        specifier: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@68acdb5
-        version: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@68acdb5(zod@4.6.6)
+        specifier: ^0.2.1
+        version: 0.2.1(zod@4.6.6)
       '@zerodev/wallet-core':
         specifier: workspace:*
         version: link:../core
@@ -5365,16 +5365,14 @@ packages:
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
     engines: {node: '>=14.6'}
 
-  '@zerodev/data-api-contract@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@68acdb5':
-    resolution: {tarball: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@68acdb5}
-    version: 0.3.0
+  '@zerodev/data-api-contract@0.4.0':
+    resolution: {integrity: sha512-MVg/w/GL63AVL+OU6WG0Zz2f7iKuLn0pCfQcKIVEqXt0ZRXhkLBvm64XOKrdqZx7DKk8rzf4svmiY7y40CgQDA==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       zod: ^4.6.6
 
-  '@zerodev/data-api-stamp@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@68acdb5':
-    resolution: {tarball: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@68acdb5}
-    version: 0.2.0
+  '@zerodev/data-api-stamp@0.2.1':
+    resolution: {integrity: sha512-EsOt2Pt1mKAfio963GSWqU+zhetQrTepvBIn+DbsZ9Z1o5naeBoJxRjV/R+WziF+lqRylLZm/ncgAgdN6L1+wg==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       zod: ^4.6.6
@@ -16189,11 +16187,11 @@ snapshots:
 
   '@xmldom/xmldom@0.9.12': {}
 
-  '@zerodev/data-api-contract@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@68acdb5(zod@4.6.6)':
+  '@zerodev/data-api-contract@0.4.0(zod@4.6.6)':
     dependencies:
       zod: 4.6.6
 
-  '@zerodev/data-api-stamp@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-stamp@68acdb5(zod@4.6.6)':
+  '@zerodev/data-api-stamp@0.2.1(zod@4.6.6)':
     dependencies:
       '@noble/curves': 2.2.0
       json-canonicalize: 2.0.0
