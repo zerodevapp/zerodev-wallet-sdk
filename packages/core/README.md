@@ -328,6 +328,10 @@ await exportIframeStamper.injectKeyExportBundle(exportBundle, organizationId, 'H
 
 ## Server Wallets
 
+Server wallets are in beta. The API can change in any release, and requests
+fail with 403 until your team has beta access. To get access, see the
+[server wallets docs](https://docs.zerodev.app/wallets/server-wallets/getting-started).
+
 A server process that holds an agent key talks to a wallet set through the
 `@zerodev/wallet-core/server` entry.
 ```ts
