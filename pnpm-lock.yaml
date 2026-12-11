@@ -446,6 +446,49 @@ importers:
         specifier: ^13.0.2
         version: 13.0.2
 
+  packages/data:
+    dependencies:
+      '@zerodev/data-api-contract':
+        specifier: ^0.4.0
+        version: 0.4.0(zod@4.6.6)
+      '@zerodev/data-api-stamp':
+        specifier: ^0.2.1
+        version: 0.2.1(zod@4.6.6)
+      '@zerodev/wallet-core':
+        specifier: workspace:*
+        version: link:../core
+      '@zerodev/wallet-react':
+        specifier: workspace:*
+        version: link:../react
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.6
+    devDependencies:
+      '@tanstack/react-query':
+        specifier: 5.101.2
+        version: 5.101.2(react@19.2.3)
+      '@types/react':
+        specifier: 19.2.17
+        version: 19.2.17
+      '@wagmi/core':
+        specifier: 3.6.0
+        version: 3.6.0(@tanstack/query-core@5.101.2)(@types/react@19.2.17)(react@19.2.3)(typescript@5.9.3)(use-sync-external-store@1.7.0(react@19.2.3))(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))
+      '@zerodev/ecdsa-validator':
+        specifier: ^5.4.9
+        version: 5.4.9(@zerodev/sdk@5.5.4(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6)))(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))
+      '@zerodev/sdk':
+        specifier: 5.5.4
+        version: 5.5.4(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))
+      react:
+        specifier: 19.2.3
+        version: 19.2.3
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      wagmi:
+        specifier: 3.7.0
+        version: 3.7.0(@coinbase/wallet-sdk@4.3.6(@types/react@19.2.17)(bufferutil@4.1.0)(react@19.2.3)(typescript@5.9.3)(use-sync-external-store@1.7.0(react@19.2.3))(utf-8-validate@5.0.10)(zod@4.6.6))(@safe-global/safe-apps-provider@0.18.6(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))(@safe-global/safe-apps-sdk@9.1.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))(@tanstack/query-core@5.101.2)(@tanstack/react-query@5.101.2(react@19.2.3))(@types/react@19.2.17)(@walletconnect/ethereum-provider@2.23.2(@types/react@19.2.17)(bufferutil@4.1.0)(react@19.2.3)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))(porto@0.2.35)(react@19.2.3)(typescript@5.9.3)(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))
+
   packages/react:
     dependencies:
       '@tanstack/react-query':
@@ -5321,6 +5364,21 @@ packages:
   '@xmldom/xmldom@0.9.12':
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
     engines: {node: '>=14.6'}
+
+  '@zerodev/data-api-contract@0.4.0':
+    resolution: {integrity: sha512-MVg/w/GL63AVL+OU6WG0Zz2f7iKuLn0pCfQcKIVEqXt0ZRXhkLBvm64XOKrdqZx7DKk8rzf4svmiY7y40CgQDA==}
+    engines: {node: '>=20.19.0'}
+    peerDependencies:
+      zod: ^4.6.6
+
+  '@zerodev/data-api-stamp@0.2.1':
+    resolution: {integrity: sha512-EsOt2Pt1mKAfio963GSWqU+zhetQrTepvBIn+DbsZ9Z1o5naeBoJxRjV/R+WziF+lqRylLZm/ncgAgdN6L1+wg==}
+    engines: {node: '>=20.19.0'}
+    peerDependencies:
+      zod: ^4.6.6
+    peerDependenciesMeta:
+      zod:
+        optional: true
 
   '@zerodev/earn@1.0.0-beta.2':
     resolution: {integrity: sha512-eSFDrkelFB/xA28d3RsQOBhnD8MVxX/UJSAjQK9gM8jOTo878g00OY5m8biM/h3JvLL4TtdSrAwBFeVR9O6bZg==}
@@ -16128,6 +16186,17 @@ snapshots:
   '@xmldom/xmldom@0.8.15': {}
 
   '@xmldom/xmldom@0.9.12': {}
+
+  '@zerodev/data-api-contract@0.4.0(zod@4.6.6)':
+    dependencies:
+      zod: 4.6.6
+
+  '@zerodev/data-api-stamp@0.2.1(zod@4.6.6)':
+    dependencies:
+      '@noble/curves': 2.2.0
+      json-canonicalize: 2.0.0
+    optionalDependencies:
+      zod: 4.6.6
 
   '@zerodev/earn@1.0.0-beta.2(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))':
     dependencies:
