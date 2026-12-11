@@ -1,6 +1,6 @@
 {
   "name": "@zerodev/wallet-data",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Signed ZeroDev Data API queries and React hooks",
   "repository": {
     "type": "git",

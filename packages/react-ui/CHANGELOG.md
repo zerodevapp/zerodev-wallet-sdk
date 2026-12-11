@@ -1,5 +1,16 @@
 # @zerodev/react-ui
 
+## 0.1.1
+
+### Patch Changes
+
+- 8525c0d: `InfoCard` accepts an `imageFallback` node, drawn in the image tile when `imageSource` is absent or fails to load. `TokenSummary` draws its `tokenFallback` when `tokenLogoUrl` fails to load, not only when it is absent. `TokenSummary` also accepts `primarySize` (`'h1' | 'h2' | 'h3'`, default `'h1'`) for a headline that is too long for the largest size.
+- 8525c0d: `InfoCard` and `TokenSummary` no longer draw the chain badge when its image
+  fails to load. Before, the browser's broken-image glyph showed in its place.
+- 8525c0d: `TokenSummary` truncates a headline or secondary line that is wider than the
+  card instead of overflowing it. `InfoCard` does the same for its title and
+  subtitle when given `truncate`. A long headline wraps to a second line before it is clipped. `TokenSummary` accepts a `tokenFallback` node for the tile when there is no logo.
+
 ## 0.1.0
 
 ### Minor Changes
