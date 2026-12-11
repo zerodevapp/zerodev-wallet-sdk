@@ -37,6 +37,9 @@ vi.mock('./Passkey', () => ({
 vi.mock('./Google', () => ({
   SignUpGoogle: () => <div data-testid="unit-google" />,
 }))
+vi.mock('./X', () => ({
+  SignUpX: () => <div data-testid="unit-x" />,
+}))
 vi.mock('./Email', () => ({
   SignUpEmail: () => <div data-testid="unit-email" />,
 }))
@@ -83,7 +86,8 @@ describe('SignUp.Default', () => {
     expect(isBefore(passkey, divider)).toBe(true)
     expect(isBefore(divider, google)).toBe(true)
     expect(isBefore(google, email)).toBe(true)
-    // Wallet units are compose-only — the canonical page has none.
+    // X is compose-only, like the wallet units — the canonical page has none.
+    expect(screen.queryByTestId('unit-x')).toBeNull()
     expect(screen.queryByTestId('unit-more-wallets')).toBeNull()
   })
 

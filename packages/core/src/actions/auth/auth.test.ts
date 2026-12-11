@@ -574,6 +574,21 @@ describe('getOAuthLoginUrl', () => {
     expect(params.get('return_to')).toBe('https://app.example.com/cb?foo=bar')
   })
 
+  it('GETs /oauth/x/login-url for provider x', async () => {
+    let captured: string | undefined
+    const mockClient = createMockClient(async (params) => {
+      captured = params.path
+      return 'https://x.com/i/oauth2/authorize?nonce=abc'
+    })
+    await getOAuthLoginUrl(mockClient, {
+      provider: 'x',
+      projectId: 'proj-123',
+      publicKey: '0xabcdef',
+      returnTo: 'https://app.example.com',
+    })
+    expect((captured ?? '').split('?')[0]).toBe('oauth/x/login-url')
+  })
+
   it('throws on unsupported provider', async () => {
     const mockClient = createMockClient()
     await expect(
