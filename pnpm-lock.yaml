@@ -777,6 +777,9 @@ importers:
       '@zerodev/wallet-core':
         specifier: workspace:*
         version: link:../core
+      '@zerodev/wallet-data':
+        specifier: workspace:*
+        version: link:../data
       '@zerodev/wallet-react':
         specifier: workspace:*
         version: link:../react

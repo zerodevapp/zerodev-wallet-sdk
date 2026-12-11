@@ -1,29 +1,57 @@
 import type { IconName } from '@zerodev/react-ui'
-import type { TxHistoryStatus } from './components/TxHistoryItem'
+import type {
+  TransactionHistoryChain,
+  TransactionHistoryTransaction,
+} from '@zerodev/wallet-data'
+import type { AssetFallback, StackedAsset } from './utils/toTxHistoryEntry'
 
-/**
- * One row of the history feed, presentation-ready. This is the mock-stage
- * shape: display strings are pre-built and only `timestamp` is raw (day
- * grouping is a relationship with "now", so it can't be pre-formatted).
- * When the real activity source lands, its domain model maps into this via
- * a `toTxHistoryEntry`-style adapter rather than reshaping the components.
- */
+export type TxHistoryStatus = 'Pending' | 'Success' | 'Failed' | 'Unknown'
+
 export interface TxHistoryEntry {
-  /** Stable key — backend id, or `${txHash}-${logIndex}` when derived. */
   id: string
-  /** Leading glyph for the activity kind. */
+  /** The operation glyph: the tile when the row has no asset, a badge otherwise. */
   icon: IconName
-  /** Row title, e.g. `"Swapped ETH → USD₮0"`. */
   title: string
-  /** Trailing amount/outcome, e.g. `"2,343 ETH"`. */
-  value: string
-  /** Chain the activity ran on (source side for cross-chain rows). */
-  chainName: string
-  chainIconUrl?: string
-  /** Destination chain — cross-chain rows only. */
-  destChainName?: string
-  destChainIconUrl?: string
+  /** Absent when the transaction moved no asset (deploy, execute, unparsed)
+   * or moved several. */
+  value?: string
+  /** The token unit `value` ends with. The row keeps it visible when the
+   * value truncates. Absent for NFTs and collections. */
+  unit?: string
+  /** The asset's image, shown in place of the operation glyph. */
+  imageUri?: string
+  /** Stands in for `imageUri` when it is absent or fails to load. */
+  fallback?: AssetFallback
+  /** Two or more assets moved: up to two of them for the tile, in order.
+   * The row then has no `value`, `imageUri` or `fallback`. */
+  stack?: StackedAsset[]
+  chain: Pick<TransactionHistoryChain, 'name' | 'iconUri'>
   status: TxHistoryStatus
-  /** Unix epoch milliseconds — drives sorting and day grouping. */
-  timestamp: number
+  timestampMs: number
+  /** Absent for `kind: 'unparsed'` placeholders, which are inert rows. */
+  transaction?: TransactionHistoryTransaction
 }
+
+export type HistoryFeed =
+  | { status: 'loading' }
+  /** No wallet is connected, so nothing will load. */
+  | { status: 'disconnected' }
+  /** A wallet other than the ZeroDev embedded wallet is connected. */
+  | { status: 'unsupported' }
+  | { status: 'error'; error: Error; retry: () => void }
+  | {
+      status: 'ready'
+      entries: TxHistoryEntry[]
+      hasMore: boolean
+      loadingMore: boolean
+      loadMore: () => void
+      /** Set when fetching the next page failed; the loaded entries stay. */
+      loadMoreError?: Error
+      /** Unix seconds at which the server fetched the first page. Absent
+       * when the response carries no `cache`. */
+      updatedAt?: number
+      refreshing: boolean
+      refresh: () => void
+      /** Set when the last refresh failed; the loaded entries stay. */
+      refreshError?: Error
+    }

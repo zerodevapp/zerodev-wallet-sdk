@@ -32,6 +32,7 @@
     "!src/**/*.test.tsx",
     "!src/**/*.stories.ts",
     "!src/**/*.stories.tsx",
+    "!src/**/__stories__/**",
     "!.changeset"
   ],
   "scripts": {
@@ -66,6 +67,7 @@
     "@walletconnect/ethereum-provider": "^2.21.1",
     "@walletconnect/universal-provider": "^2.21.1",
     "@zerodev/react-ui": "workspace:*",
+    "@zerodev/wallet-data": "workspace:*",
     "zustand": "^5.0.3"
   },
   "peerDependencies": {
