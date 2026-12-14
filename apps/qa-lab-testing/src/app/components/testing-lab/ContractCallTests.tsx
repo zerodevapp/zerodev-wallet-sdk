@@ -14,6 +14,7 @@ import {
   TEST_PAYABLE,
   TEST_SWAP,
   TEST_WETH,
+  TWETH_ADDRESSES,
 } from "./contracts";
 import { ClearRunsButton, type TxRun, TxRunList, useTxRuns } from "./txRuns";
 
@@ -262,16 +263,18 @@ export function WethWrapTest() {
 
   const contract = addressOn(TEST_WETH, chain?.id);
   const base = () => {
-    if (!contract) throw notDeployed("TestWETH9", chain?.name);
+    if (!contract) throw notDeployed("WETH", chain?.name);
     return { address: contract, abi: TEST_WETH.abi } as const;
   };
+  const isTweth = contract !== undefined && contract === addressOn({ addresses: TWETH_ADDRESSES }, chain?.id);
+  const events = "Wrap emits Deposit, unwrap emits Withdrawal, neither emits Transfer.";
 
   return (
     <CaseCard
       testId="weth"
-      title="Wrap and unwrap (TWETH)"
+      title={isTweth ? "Wrap and unwrap (TWETH)" : "Wrap and unwrap (WETH)"}
       address={contract}
-      description="Wrap emits Deposit, unwrap emits Withdrawal, neither emits Transfer."
+      description={isTweth ? `TWETH is a test contract, not the official WETH. ${events}` : events}
       runs={runs}
       onClear={clear}
     >

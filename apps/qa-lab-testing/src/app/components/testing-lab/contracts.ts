@@ -18,7 +18,7 @@ import { arbitrumSepolia, sepolia } from "viem/chains";
  */
 export const TEST_CONTRACT_CHAINS = [arbitrumSepolia, sepolia] as const;
 
-export type TestContractKind = "erc20" | "erc721" | "custom";
+export type TestContractKind = "erc20" | "erc721" | "erc1155" | "custom";
 
 export interface TestContract {
   /** Stable key, used for React keys and lookups. */
@@ -166,6 +166,7 @@ export const TEST_REVERT_AFTER = {
 /** ABI for TestERC1155: open mints plus the standard ERC-1155 writes. */
 export const testErc1155Abi = parseAbi([
   "function balanceOf(address account, uint256 id) view returns (uint256)",
+  "function balanceOfBatch(address[] accounts, uint256[] ids) view returns (uint256[])",
   "function isApprovedForAll(address account, address operator) view returns (bool)",
   "function mint(address to, uint256 id, uint256 amount)",
   "function mintBatch(address to, uint256[] ids, uint256[] amounts)",
@@ -178,7 +179,7 @@ export const testErc1155Abi = parseAbi([
 export const TEST_ERC1155 = {
   key: "test-erc1155",
   name: "Test ERC1155",
-  kind: "custom" as const,
+  kind: "erc1155" as const,
   addresses: {
     [arbitrumSepolia.id]: "0x3Ce4EC21D334779b1Eb4a12fEaC83F88B4f9B526" as Address,
     [sepolia.id]: "0x5AD2e689d1a4676c89241B509Cc482De1C63eb1A" as Address,
@@ -187,8 +188,8 @@ export const TEST_ERC1155 = {
 };
 
 /**
- * ABI for TestWETH9, a WETH9 port: wrap and unwrap emit only Deposit and
- * Withdrawal, never Transfer, same as the real WETH9.
+ * ABI for WETH9 and TestWETH9, our port of it: wrap and unwrap emit only
+ * Deposit and Withdrawal, never Transfer.
  */
 export const testWethAbi = parseAbi([
   "function name() view returns (string)",
@@ -201,14 +202,26 @@ export const testWethAbi = parseAbi([
   "event Withdrawal(address indexed src, uint256 wad)",
 ]);
 
-/** Test Wrapped Ether (TWETH), for deposit and withdraw rows. */
+/**
+ * TestWETH9 (TWETH), a test contract and not the official WETH. Indexers do not
+ * recognise it, so its wraps and unwraps show only the ETH side.
+ */
+export const TWETH_ADDRESSES: Record<number, Address> = {
+  [arbitrumSepolia.id]: "0xB25A6ae8F5a08525d99AB2e1832f11979Dc8d84e",
+  [sepolia.id]: "0xB3014322d933d5b396575Ba30EBddBC5CE89d659",
+};
+
+/**
+ * Wrapped Ether for deposit and withdraw rows: the canonical WETH on Sepolia,
+ * TWETH on Arbitrum Sepolia.
+ */
 export const TEST_WETH = {
   key: "test-weth",
-  name: "Test Wrapped Ether (TWETH)",
+  name: "Wrapped Ether",
   kind: "erc20" as const,
   addresses: {
-    [arbitrumSepolia.id]: "0xB25A6ae8F5a08525d99AB2e1832f11979Dc8d84e" as Address,
-    [sepolia.id]: "0xB3014322d933d5b396575Ba30EBddBC5CE89d659" as Address,
+    [arbitrumSepolia.id]: TWETH_ADDRESSES[arbitrumSepolia.id],
+    [sepolia.id]: "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14" as Address,
   },
   abi: testWethAbi,
 };
