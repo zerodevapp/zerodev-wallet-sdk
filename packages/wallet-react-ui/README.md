@@ -208,6 +208,36 @@ and the `--zd-*` custom properties; there is no prop.
 See [`@zerodev/react-ui`](../react-ui/README.md#theming) for the modes,
 brands, how to follow the host app's dark mode, and the token names.
 
+### Content Security Policy
+
+The kit's own images are bundled files and `data:` URIs, so the baseline is:
+
+```
+img-src 'self' data:
+```
+
+`<TxHistory />` adds two kinds of request from the user's browser:
+
+| Request | Directive | Hosts |
+| --- | --- | --- |
+| Transaction history | `connect-src` | The Data API origin you pass as `dataApi.baseUrl` |
+| Token, NFT and chain images | `img-src` | Third-party, not a fixed list |
+
+The image URLs come from the Data API's upstream provider. Token and chain
+icons currently load from `cdn.zerion.io` and `chain-icons.s3.amazonaws.com`.
+NFT previews load from wherever the NFT is hosted. To show every image:
+
+```
+img-src 'self' data: https:
+```
+
+With a narrower `img-src` the widget still works. An asset whose image is
+blocked shows its symbol, and a chain whose icon is blocked shows its name
+alone.
+
+Because the browser requests the images directly, those hosts receive the
+user's IP address and can see which token and NFT images were requested.
+
 ## Solana external wallets
 
 The kit connects external Solana wallets beside the EVM side: installed
@@ -277,10 +307,17 @@ const handle = useSolanaWallet()              // signing: signMessage, signTrans
 | `useWalletInfo` | Identity of the connected wallet per namespace, call-compatible with AppKit's. |
 | `SignUp.SolanaWalletConnect` | Sign-up row for a Solana wallet on another device over WalletConnect. |
 | `isCancellationError`, `AuthFlowDismissedError` | Tell a user's cancellation (prompt declined, sheet closed) from a failure. |
+| `<TxHistory />` | Transaction history for the connected ZeroDev wallet, fetched from the Data API, with a details page per transaction. Props: `dataApi` (`{ baseUrl, environment?, chainIds? }`), `onClose`, `size`, `className`. Shows its loading state while the wallet connects or a saved session restores, and asks the user to sign in when no wallet is connected. Works only for the ZeroDev embedded wallet, the address KMS manages for the signed-in user (its Kernel account in 4337 mode): with any other wallet connected it sends no request and says history is not available. A line above the list shows how old the first page is and offers Refresh, which fetches the first page past the Data API cache and spends one lookup from the wallet's monthly budget. The button locks for 10 seconds after a click, and is hidden, with Load more, once the budget is spent or the session has expired. Refresh and Load more wait for each other, since either request would cancel the other. |
+| `<TxHistoryView />` | The full screen on its own: list, details step, and top nav for a `HistoryFeed` you supply. `<TxHistory />` is this view over the Data API hook. Props: `feed`, `onClose`, `size`, `className`. |
+| `<History />` | The list view on its own. Renders a `HistoryFeed` (`loading`, `disconnected`, `unsupported`, `error`, or `ready` with Load more and Refresh). Props: `feed`, `onSelectEntry`. |
+| `<TransactionDetails />` | The details view on its own for one Data API transaction, headed by the same title as its row ("Sent USDC", "Swapped NFT → WETH"). Props: `transaction`. |
+| `toTxHistoryEntry` | Maps a Data API transaction history item to a `TxHistoryEntry` row, or `undefined` for an unparsed item without a timestamp. The row describes what came in on a two-sided transaction, shows an allowance as "Unlimited" when it is the max uint and as the bare unit when it is zero, and appends a count to an NFT held in quantity. When the transaction moved two or more different assets on that side, the title names both ("Sent ETH and USDC") or counts them ("Sent 3 assets"), `stack` carries up to two of them for the tile, and the row has no value. |
 
 ### Types
 
-`AuthMethod`, `AuthStep`, `EmailAuthMethod`, `WalletId`,
+`AuthMethod`, `AuthStep`, `EmailAuthMethod`, `HistoryFeed`, `HistoryProps`,
+`TransactionDetailsProps`, `TxHistoryEntry`, `TxHistoryProps`, `TxHistoryViewProps`,
+`WalletId`,
 `ZeroDevKitConnectorParams`.
 
 ## Development

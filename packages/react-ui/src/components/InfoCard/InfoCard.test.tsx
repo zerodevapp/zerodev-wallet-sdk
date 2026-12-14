@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { InfoCard } from './index'
@@ -22,6 +22,20 @@ describe('InfoCard', () => {
     it('does not render subtitle when omitted', () => {
       render(<InfoCard title="My Title" />)
       expect(screen.queryByText('My Subtitle')).toBeNull()
+    })
+
+    it('lets the title and subtitle wrap by default', () => {
+      render(<InfoCard title="My Title" subtitle="My Subtitle" />)
+      expect(screen.getByText('My Title').className).not.toContain('truncate')
+      expect(screen.getByText('My Subtitle').className).not.toContain(
+        'truncate',
+      )
+    })
+
+    it('keeps the title and subtitle on one line with truncate', () => {
+      render(<InfoCard truncate title="My Title" subtitle="My Subtitle" />)
+      expect(screen.getByText('My Title').className).toContain('zd:truncate')
+      expect(screen.getByText('My Subtitle').className).toContain('zd:truncate')
     })
   })
 
@@ -60,6 +74,42 @@ describe('InfoCard', () => {
   })
 
   describe('chainIconUrl', () => {
+    it('draws imageFallback in the tile when there is no image', () => {
+      const { container } = render(
+        <InfoCard title="My Title" imageFallback="TST" imageStyle="filled" />,
+      )
+      expect(screen.getByText('TST')).toBeDefined()
+      expect(container.querySelector('img')).toBeNull()
+    })
+
+    it('does not draw imageFallback over an image that loads', () => {
+      render(
+        <InfoCard
+          title="My Title"
+          imageSource="https://x/a.png"
+          imageFallback="TST"
+        />,
+      )
+      expect(screen.queryByText('TST')).toBeNull()
+    })
+
+    it.each(['contained', 'filled'] as const)(
+      'switches to imageFallback when a %s image fails to load',
+      (imageStyle) => {
+        const { container } = render(
+          <InfoCard
+            title="My Title"
+            imageSource="https://x/broken.png"
+            imageFallback="TST"
+            imageStyle={imageStyle}
+          />,
+        )
+        fireEvent.error(container.querySelector('img') as Element)
+        expect(container.querySelector('img')).toBeNull()
+        expect(screen.getByText('TST')).toBeDefined()
+      },
+    )
+
     it('renders the chain badge overlay when provided', () => {
       const { container } = render(
         <InfoCard
@@ -72,6 +122,25 @@ describe('InfoCard', () => {
       expect(imgs.map((i) => (i as HTMLImageElement).src)).toEqual([
         'https://example.com/token.png',
         'https://example.com/chain.png',
+      ])
+    })
+
+    it('hides a chain badge that fails to load and keeps the image', () => {
+      const { container } = render(
+        <InfoCard
+          title="My Title"
+          imageSource="https://example.com/token.png"
+          chainIconUrl="https://example.com/chain.png"
+        />,
+      )
+      fireEvent.error(
+        container.querySelector(
+          'img[src="https://example.com/chain.png"]',
+        ) as Element,
+      )
+      const imgs = Array.from(container.querySelectorAll('img'))
+      expect(imgs.map((i) => (i as HTMLImageElement).src)).toEqual([
+        'https://example.com/token.png',
       ])
     })
 
