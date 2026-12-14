@@ -45,10 +45,6 @@ on:
         required: true
       NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID:
         required: true
-      # Optional: only the Transaction History specs need it, and they are not
-      # tagged @kms, so a caller filtering on @kms can omit it.
-      NEXT_PUBLIC_DATA_API_BASE_URL:
-        required: false
 
 permissions:
   contents: read
@@ -122,8 +118,6 @@ jobs:
           NEXT_PUBLIC_KMS_PROXY_BASE_URL: ${{ env.KMS_URL }}
           NEXT_PUBLIC_ZERODEV_AA_HOST: ${{ env.AA_HOST }}
           NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: ${{ secrets.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID }}
-          # Without it the Transaction History widget does not render, fixtures included.
-          NEXT_PUBLIC_DATA_API_BASE_URL: ${{ secrets.NEXT_PUBLIC_DATA_API_BASE_URL }}
 
       - name: Wait for QA lab
         run: |

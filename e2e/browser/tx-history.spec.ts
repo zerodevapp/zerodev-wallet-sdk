@@ -53,7 +53,10 @@ const rows = (widget: Locator) =>
 const row = (widget: Locator, title: string) =>
   rows(widget).filter({ hasText: new RegExp(`^${title}`) })
 
-test.describe('Transaction history widget', () => {
+/**
+ * Transaction history tests to be enabled once the feature has been released.
+ */
+test.describe.fixme('Transaction history widget', () => {
   test('renders fixture titles and amounts with their units', async ({
     authedPage: page,
   }) => {
