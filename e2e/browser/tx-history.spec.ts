@@ -6,10 +6,9 @@
  * tests pin for each golden, so a mismatch here is the rendering, not the map.
  */
 
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
+import { test } from '../fixtures/authed-session.js'
 import { LAB_TIMEOUT_MS } from '../helpers/constants.js'
-import { createNewAccount } from '../helpers/temp-email.js'
-import { loginWithOtp } from '../helpers/ui-login.js'
 
 /** Fixture rows end on the three borrowed operations, in this order. */
 const LAST_ROWS = ['Placed bid', 'Delegated', 'Revoked delegation'] as const
@@ -18,16 +17,13 @@ const LAST_ROWS = ['Placed bid', 'Delegated', 'Revoked delegation'] as const
 const MAX_LOAD_MORE_CLICKS = 10
 
 /**
- * Logs in with OTP, opens Transaction History, switches the widget to fixtures
+ * Opens Transaction History on a signed-in lab, switches the widget to fixtures
  * and opens it. `failNextPage` is set before opening, as a user would.
  */
 async function openFixtureHistory(
   page: Page,
   { failNextPage = false } = {},
 ): Promise<Locator> {
-  const account = await createNewAccount()
-  await loginWithOtp(page, account.address, account.authToken)
-
   // Client-side navigation: a full load would drop the wallet into a reconnect.
   await page.getByTestId('nav-feature-transaction-history').click()
   const surface = page.getByTestId('tx-history-widget-surface')
@@ -57,9 +53,9 @@ const rows = (widget: Locator) =>
 const row = (widget: Locator, title: string) =>
   rows(widget).filter({ hasText: new RegExp(`^${title}`) })
 
-test.describe('Transaction history widget', { tag: '@kms' }, () => {
+test.describe('Transaction history widget', () => {
   test('renders fixture titles and amounts with their units', async ({
-    page,
+    authedPage: page,
   }) => {
     const widget = await openFixtureHistory(page)
 
@@ -78,7 +74,9 @@ test.describe('Transaction history widget', { tag: '@kms' }, () => {
     await expect(row(widget, 'Claimed USDT and ETH')).toBeVisible()
   })
 
-  test('loads every page and ends on the last fixtures', async ({ page }) => {
+  test('loads every page and ends on the last fixtures', async ({
+    authedPage: page,
+  }) => {
     const widget = await openFixtureHistory(page)
     const loadMore = widget.getByRole('button', { name: 'Load more' })
     const loading = widget.getByRole('button', { name: 'Loading…' })
@@ -107,7 +105,9 @@ test.describe('Transaction history widget', { tag: '@kms' }, () => {
     }
   })
 
-  test('shows the inline error when the next page fails', async ({ page }) => {
+  test('shows the inline error when the next page fails', async ({
+    authedPage: page,
+  }) => {
     const widget = await openFixtureHistory(page, { failNextPage: true })
 
     await widget.getByRole('button', { name: 'Load more' }).click()
