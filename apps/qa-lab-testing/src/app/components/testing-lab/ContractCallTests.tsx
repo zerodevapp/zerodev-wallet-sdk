@@ -14,7 +14,6 @@ import {
   TEST_PAYABLE,
   TEST_SWAP,
   TEST_WETH,
-  TWETH_ADDRESSES,
 } from "./contracts";
 import { ClearRunsButton, type TxRun, TxRunList, useTxRuns } from "./txRuns";
 
@@ -31,6 +30,7 @@ function CaseCard({
   title,
   address,
   description,
+  supportedChains = TEST_CONTRACT_CHAIN_NAMES,
   runs,
   onClear,
   children,
@@ -39,6 +39,7 @@ function CaseCard({
   title: string;
   address: Address | undefined;
   description: ReactNode;
+  supportedChains?: string;
   runs: TxRun[];
   onClear: () => void;
   children: ReactNode;
@@ -70,7 +71,7 @@ function CaseCard({
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-yellow-600" />
           <p className="text-sm text-yellow-700">
             Not deployed on {chain?.name ?? "this chain"}. Switch the
-            wallet&apos;s network to {TEST_CONTRACT_CHAIN_NAMES}.
+            wallet&apos;s network to {supportedChains}.
           </p>
         </div>
       )}
@@ -266,15 +267,14 @@ export function WethWrapTest() {
     if (!contract) throw notDeployed("WETH", chain?.name);
     return { address: contract, abi: TEST_WETH.abi } as const;
   };
-  const isTweth = contract !== undefined && contract === addressOn({ addresses: TWETH_ADDRESSES }, chain?.id);
-  const events = "Wrap emits Deposit, unwrap emits Withdrawal, neither emits Transfer.";
 
   return (
     <CaseCard
       testId="weth"
-      title={isTweth ? "Wrap and unwrap (TWETH)" : "Wrap and unwrap (WETH)"}
+      title="Wrap and unwrap (WETH)"
       address={contract}
-      description={isTweth ? `TWETH is a test contract, not the official WETH. ${events}` : events}
+      description="Wrap emits Deposit, unwrap emits Withdrawal, neither emits Transfer. Sepolia only: the Arbitrum Sepolia WETH emits Transfer instead, so it is not a like-for-like case."
+      supportedChains="Sepolia"
       runs={runs}
       onClear={clear}
     >

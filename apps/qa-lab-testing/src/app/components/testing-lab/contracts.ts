@@ -212,15 +212,14 @@ export const TWETH_ADDRESSES: Record<number, Address> = {
 };
 
 /**
- * Wrapped Ether for deposit and withdraw rows: the canonical WETH on Sepolia,
- * TWETH on Arbitrum Sepolia.
+ * Canonical WETH, Sepolia only. Arbitrum Sepolia's WETH is aeWETH, which emits
+ * Transfer instead of Deposit and Withdrawal, so it is not a like-for-like case.
  */
 export const TEST_WETH = {
   key: "test-weth",
   name: "Wrapped Ether",
   kind: "erc20" as const,
   addresses: {
-    [arbitrumSepolia.id]: TWETH_ADDRESSES[arbitrumSepolia.id],
     [sepolia.id]: "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14" as Address,
   },
   abi: testWethAbi,
