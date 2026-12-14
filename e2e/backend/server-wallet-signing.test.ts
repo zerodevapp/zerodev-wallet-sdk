@@ -1,8 +1,7 @@
 /**
  * Backend E2E for Server Wallets signing, against the deployed KMS and Turnkey.
  *
- * Every case signs as `ZD_SW_ADDRESS`, an address derived once out of band. The suite
- * creates and derives nothing, so it is idempotent and safe to run on a schedule.
+ * Every case signs as the address of the wallet `global-setup.ts` creates for this run.
  */
 
 import {

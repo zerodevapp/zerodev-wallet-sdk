@@ -3,50 +3,45 @@
  */
 
 import { type Hex, isAddressEqual, recoverAddress } from 'viem'
+import { inject } from 'vitest'
 import { RestRequestError } from '../../packages/core/src/errors/request.js'
 import {
   createServerWalletClient,
   createZeroDevServerWallet,
 } from '../../packages/core/src/server/index.js'
+import { createPrivateKeyStamper } from '../../packages/core/src/stampers/privateKeyStamper.js'
 import { BACKEND_URL } from './constants.js'
 
-/**
- * The wallet set, wallet and signing address must exist before the suite runs.
- * 
-/** Required env, checked by `global-setup.ts`. */
+declare module 'vitest' {
+  export interface ProvidedContext {
+    /** The wallet `global-setup.ts` creates for this run and deletes after it. */
+    serverWallet: { walletId: string; address: Hex }
+  }
+}
+
+/** Required env, checked by `global-setup.ts`. The wallet set must already exist. */
 export const REQUIRED_SERVER_WALLET_ENV = [
   'ZD_SW_ORGANIZATION_ID',
   'ZD_SW_PROJECT_ID',
   'ZD_SW_AGENT_PRIVATE_KEY',
-  'ZD_SW_ADDRESS',
-  'ZD_SW_WALLET_ID',
+  'ZD_SW_OWNER_PRIVATE_KEY',
   'ZD_SW_ORIGIN',
   'ZD_SW_KEY_CREATE',
   'ZD_SW_KEY_SIGN',
   'ZD_SW_KEY_READ',
 ] as const
 
-export const serverWalletEnv = () => {
+/** Wallet set credentials from env. Usable in global setup, unlike `serverWalletEnv`. */
+export const serverWalletCredentials = () => {
   const env = {
     organizationId: process.env.ZD_SW_ORGANIZATION_ID,
     projectId: process.env.ZD_SW_PROJECT_ID,
     agentPrivateKey: process.env.ZD_SW_AGENT_PRIVATE_KEY,
-    address: process.env.ZD_SW_ADDRESS,
-    // Previously created wallet in an existing organizationId.
-    walletId: process.env.ZD_SW_WALLET_ID,
     origin: process.env.ZD_SW_ORIGIN,
-    proxyBaseUrl: process.env.ZD_SW_PROXY_BASE_URL || BACKEND_URL,
   }
-  const missing = (
-    [
-      'organizationId',
-      'projectId',
-      'agentPrivateKey',
-      'address',
-      'walletId',
-      'origin',
-    ] as const
-  ).filter((key) => !env[key])
+  const missing = Object.entries(env)
+    .filter(([, value]) => !value)
+    .map(([key]) => key)
   if (missing.length > 0) {
     throw new Error(
       `server wallet e2e needs ZD_SW_* in .env, missing: ${missing.join(', ')}`,
@@ -54,17 +49,22 @@ export const serverWalletEnv = () => {
   }
   return {
     ...(env as { [K in keyof typeof env]: string }),
-    address: env.address as Hex,
-    proxyBaseUrl: env.proxyBaseUrl,
+    proxyBaseUrl: process.env.ZD_SW_PROXY_BASE_URL || BACKEND_URL,
   }
 }
+
+/** Credentials plus this run's wallet. Only callable inside a test file. */
+export const serverWalletEnv = () => ({
+  ...serverWalletCredentials(),
+  ...inject('serverWallet'),
+})
 
 /**
  * Build the agent client and facade with the same credentials and origin.
  */
 export function createServerWalletClients() {
   const { organizationId, projectId, agentPrivateKey, origin, proxyBaseUrl } =
-    serverWalletEnv()
+    serverWalletCredentials()
   const shared = {
     organizationId,
     privateKey: agentPrivateKey,
@@ -76,6 +76,47 @@ export function createServerWalletClients() {
   return {
     client: createServerWalletClient(shared),
     serverWallet: createZeroDevServerWallet({ ...shared, projectId }),
+  }
+}
+
+const TURNKEY_API_URL = 'https://api.turnkey.com'
+
+/**
+ * Delete wallets straight at Turnkey with the Owner's API key.
+ *
+ * Wallets will persist on the KMS backend side even if deleted from Turnkey.
+ * This prevents this suite from bumping into the maximum wallet limit on Turnkey.
+ */
+export async function deleteServerWallets(walletIds: string[]) {
+  const { organizationId } = serverWalletCredentials()
+  const ownerKey = (process.env.ZD_SW_OWNER_PRIVATE_KEY ?? '').trim()
+  const body = JSON.stringify({
+    type: 'ACTIVITY_TYPE_DELETE_WALLETS',
+    timestampMs: String(Date.now()),
+    organizationId,
+    parameters: { walletIds, deleteWithoutExport: true },
+  })
+  const { stampHeaderName, stampHeaderValue } =
+    await createPrivateKeyStamper(ownerKey).stamp(body)
+  const response = await fetch(
+    `${TURNKEY_API_URL}/public/v1/submit/delete_wallets`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        [stampHeaderName]: stampHeaderValue,
+      },
+      body,
+    },
+  )
+  const json = (await response.json().catch(() => undefined)) as
+    | { activity?: { status?: string } }
+    | undefined
+  if (!response.ok || json?.activity?.status !== 'ACTIVITY_STATUS_COMPLETED') {
+    throw new Error(
+      `deleting wallets ${walletIds.join(', ')} in ${organizationId} failed: ` +
+        `${response.status} ${JSON.stringify(json)}`,
+    )
   }
 }
 

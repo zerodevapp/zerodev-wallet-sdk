@@ -87,8 +87,8 @@ describe('Server Wallets · failure paths', () => {
       throw new Error('signing for a nonexistent address was accepted')
     }
     expect(refused.reachedServer).toBe(true)
-    expect(refused.status).toBe(500)
-    expect(refused.code).toBe('external_service_error')
+    expect(refused.status).toBe(404)
+    expect(refused.code).toBe('not_found')
   })
 
   it('stays usable after a refusal', async () => {
@@ -107,8 +107,8 @@ describe('Server Wallets · failure paths', () => {
 
     if (!refused) throw new Error('signing for a foreign address was accepted')
     expect(refused.reachedServer).toBe(true)
-    expect(refused.status).toBe(500)
-    expect(refused.code).toBe('external_service_error')
+    expect(refused.status).toBe(404)
+    expect(refused.code).toBe('not_found')
 
     const message = `after the refusal ${new Date().toISOString()}`
     const signature = await client.signMessage({
@@ -141,8 +141,8 @@ describe('Server Wallets · failure paths', () => {
       throw new Error('an index past the non-hardened range was accepted')
     }
     expect(refused.reachedServer).toBe(true)
-    expect(refused.status).toBe(500)
-    expect(refused.code).toBe('external_service_error')
+    expect(refused.status).toBe(400)
+    expect(refused.code).toBe('validation_failed')
   })
 
   /**

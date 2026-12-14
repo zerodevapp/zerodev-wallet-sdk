@@ -26,6 +26,7 @@ import {
   generateP256KeyPair,
 } from '../../packages/core/src/server/index.js'
 import {
+  deleteServerWallets,
   expectRecoversTo,
   refusal,
   roleKeys,
@@ -209,30 +210,16 @@ describe('Server Wallets · agent key roles', () => {
 
   /**
    * The create-role control using a derived ADDRESS rather than creating a wallet.
+   * The run's wallet is fresh, so a fixed index is never taken.
    */
   it('lets a create-role key reach the create route', async () => {
-    const index = Math.floor(Math.random() * 2 ** 31)
-    const path = `m/44'/60'/0'/0/${index}`
+    const path = "m/44'/60'/0'/0/1"
 
-    let derived: Awaited<
-      ReturnType<ReturnType<typeof clientFor>['createServerWalletAddress']>
-    >
-    try {
-      derived = await clientFor('create').createServerWalletAddress({
-        projectId,
-        walletId,
-        path,
-      })
-    } catch (error) {
-      const refused = refusal(error)
-      if (refused.status === 409) {
-        throw new Error(
-          `index ${index} was already on wallet ${walletId}, which is this control ` +
-            `picking a taken index rather than the create role failing. Re-run. ${refused.summary}`,
-        )
-      }
-      throw error
-    }
+    const derived = await clientFor('create').createServerWalletAddress({
+      projectId,
+      walletId,
+      path,
+    })
 
     expect(derived.walletAddress).toMatch(/^0x[0-9a-fA-F]{40}$/)
     expect(derived.turnkeyId).toMatch(
@@ -241,15 +228,14 @@ describe('Server Wallets · agent key roles', () => {
     expect(derived.path).toBe(path)
   })
 
-  /**
-   * SKIPPED because we're limited to creating 100 wallets per wallet set and there is no
-   * proper cleanup mechanism as of now.
-   */
-  it.skip('creates a wallet with a create-role key — SKIPPED: spends 1 of the sub-org’s 100 wallets and there is no teardown', async () => {
+  it('creates a wallet with a create-role key', async () => {
     const created = await clientFor('create').createServerWallet({ projectId })
-
-    expect(created.walletId).toBeTruthy()
-    expect(created.walletAddress).toMatch(/^0x[0-9a-fA-F]{40}$/)
+    try {
+      expect(created.walletId).toBeTruthy()
+      expect(created.walletAddress).toMatch(/^0x[0-9a-fA-F]{40}$/)
+    } finally {
+      await deleteServerWallets([created.walletId])
+    }
   })
 
   it('refuses a create attempt from a sign-only key', async () => {
