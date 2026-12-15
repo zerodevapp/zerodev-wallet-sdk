@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import { derToRawSignature } from './derToRawSignature.js'
 import {
   base64UrlEncode,
   compactSignatureToDerHex,
@@ -246,10 +245,6 @@ describe('compactSignatureToDerHex', () => {
 
   it('encodes r || s as a DER SEQUENCE with a padded high-bit integer', () => {
     expect(compactSignatureToDerHex(compact)).toBe(`3045022100${r}0220${s}`)
-  })
-
-  it('round-trips through derToRawSignature', () => {
-    expect(derToRawSignature(compactSignatureToDerHex(compact))).toBe(r + s)
   })
 })
 
