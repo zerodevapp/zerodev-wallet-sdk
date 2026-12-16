@@ -89,10 +89,15 @@ function toFeed(
     }
   }
   const updatedAt = history.data.pages[0]?.cache?.fetchedAt
+  // The Data API sends `next` on any page that has items. `hasMore: false`
+  // says the page behind it is empty. An API without the flag keeps the
+  // button.
+  const lastPageHasMore = history.data.pages.at(-1)?.hasMore !== false
   return {
     status: 'ready',
     entries,
-    hasMore: history.isLoadMoreError || history.hasNextPage,
+    hasMore:
+      history.isLoadMoreError || (history.hasNextPage && lastPageHasMore),
     loadingMore: history.isFetchingNextPage,
     loadMore: () => {
       history.fetchNextPage()
