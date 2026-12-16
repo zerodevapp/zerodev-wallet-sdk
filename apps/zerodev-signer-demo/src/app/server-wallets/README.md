@@ -1,0 +1,137 @@
+# Server wallets in the signer demo
+
+A server wallet is a wallet your backend holds. In this demo it sends transactions from a user's
+smart account, under a permission the user grants in the browser. The user signs once, and the
+backend can then act within that permission without the user being online.
+
+The UI is one checkbox, "Send via server wallet" in the Batch tab and "Mint via server wallet" in
+the Mint tab. Both live in `../components/SendTransactionTest.tsx`. Everything else the feature
+added is in this folder.
+
+## What is where
+
+| Path | Runs in | Job |
+|---|---|---|
+| `agent.ts` | browser | Reads the server wallet's address, grants the permission, calls the backend |
+| `demoChains.ts` | both | The chains the demo may act on. Testnets only |
+| `readJson.ts` | browser | Reads a fetch response that may not be JSON |
+| `backend/` | server | Executes the calls the client sends. This is the part to copy |
+| `qstash/` | server, one browser file | Optional. Delays and repeats a send with QStash |
+
+A `route.ts` file is served at its folder path. `backend/execute/route.ts` answers
+`POST /server-wallets/backend/execute`.
+
+## How one send works
+
+1. The browser calls `fetchSigner()`. `GET /server-wallets/backend/signer` returns the server
+   wallet's address.
+2. The browser calls `grantPermission()`. The user's wallet signs a permission that names that
+   address as its signer and lists the policies it must obey. The result is one string, the
+   `approval`.
+3. The browser calls `sendViaAgent()`, which posts `{ approval, chainId, calls }` to
+   `/server-wallets/backend/execute`.
+4. The server rebuilds the user's Kernel account from the approval, with the server wallet as the
+   signer, and sends the calls as one sponsored user op.
+
+The policy inside the approval is enforced on chain. The demo grants a call policy for exactly the
+transfers or the mint in the form, so the backend cannot send anything else from the account.
+
+## backend/
+
+| File | Job |
+|---|---|
+| `serverWallet.ts` | Builds `createZeroDevServerWallet` from env. `signerAddress()` picks the address |
+| `kernel.ts` | Kernel v3.3 and EntryPoint 0.7 constants, the public client, the bundler and paymaster URL |
+| `agentExecute.ts` | `parseExecuteRequest` checks the body. `executeCalls` queues the send. `send` does it |
+| `api.ts` | `withJsonErrors` turns a throw into a JSON error. `requiredEnv` names the missing variable |
+| `signer/route.ts` | `GET /server-wallets/backend/signer` |
+| `execute/route.ts` | `POST /server-wallets/backend/execute` |
+
+The core of `send`, without logging:
+
+```ts
+// The server wallet as a viem account. It signs through the KMS with the agent key.
+const wallet = createZeroDevServerWallet({ projectId, organizationId, privateKey });
+const signer = await toECDSASigner({ signer: await wallet.toAccount({ address }) });
+
+// The user's account, rebuilt from the approval the browser sent.
+const account = await deserializePermissionAccount(publicClient, entryPoint, kernelVersion, approval, signer);
+
+const kernelClient = createKernelAccountClient({
+  account,
+  chain,
+  client: publicClient,
+  bundlerTransport,
+  paymaster: createZeroDevPaymasterClient({ chain, transport: bundlerTransport }),
+});
+const userOpHash = await kernelClient.sendUserOperation({ calls });
+```
+
+Two details in `agentExecute.ts` matter once sends overlap:
+
+- Sends run one at a time. Two user ops built before the first is mined carry the same nonce.
+- After the bundler reports a user op mined, `send` waits until the app's own RPC has the
+  transaction too. The next send reads its nonce from that RPC. Without the wait it reuses the
+  nonce and fails with `AA25 invalid account nonce`.
+
+## qstash/
+
+QStash is a hosted queue. The demo uses it to hold a send for a delay and to repeat it.
+
+| File | Job |
+|---|---|
+| `qstash.ts` | QStash client, signature receiver, `receiveUrl`, `listJobs`, the `ScheduledBatch` message, and the outcome of each delivery |
+| `scheduleViaAgent.ts` | Browser call that schedules a send |
+| `schedule/route.ts` | Publishes one message per repetition, each with a longer delay |
+| `receive/route.ts` | QStash posts here when a delay ends. Verifies the `upstash-signature` header, then calls the same `executeCalls` as the instant path |
+| `jobs/route.ts` | The jobs table: QStash's delivery state plus the transaction hash |
+| `cancel/route.ts`, `run-now/route.ts` | The two buttons on a waiting job |
+
+Nothing in `backend/` or `agent.ts` imports from `qstash/`. To drop scheduling, delete this folder
+and the Frequency, Repetitions and jobs table parts of `SendTransactionTest.tsx`.
+
+## Environment
+
+Set these in `apps/zerodev-signer-demo/.env.local`. None of them reaches the browser.
+
+| Variable | Needed | Meaning |
+|---|---|---|
+| `AGENT_PRIVATE_KEY` | yes | Agent key on the wallet set. Needs the `read` role for the address lookup and `sign` to send |
+| `SERVER_WALLET_ORG_ID` | yes | The wallet set's sub-organization id |
+| `SERVER_WALLET_ADDRESS` | no | Pins the signer address. Default is the set's first address |
+| `SERVER_WALLET_PROJECT_ID` | no | Default is `NEXT_PUBLIC_ZERODEV_PROJECT_ID` |
+| `SERVER_WALLET_PROXY_BASE_URL` | no | KMS URL. Default is `NEXT_PUBLIC_KMS_PROXY_BASE_URL`, then production |
+| `SERVER_WALLET_AA_HOST` | no | Bundler and paymaster host. Default is `NEXT_PUBLIC_ZERODEV_AA_HOST`, then `https://rpc.zerodev.app` |
+| `SERVER_WALLET_ORIGIN` | no | Sent as the `Origin` header on the server's KMS, bundler and paymaster calls. Must be on the project's allowlist. Default is `NEXT_PUBLIC_APP_URL` |
+| `QSTASH_TOKEN` | for delays | From the Upstash console |
+| `QSTASH_CURRENT_SIGNING_KEY` | for delays | From the Upstash console |
+| `QSTASH_NEXT_SIGNING_KEY` | for delays | From the Upstash console |
+| `QSTASH_RECEIVE_URL` | for delays | Public origin of this app, with no path |
+
+The three optional `SERVER_WALLET_*` hosts let the server wallet use a different project or
+environment than the browser wallet.
+
+## Run it locally
+
+1. Fill in the variables above.
+2. Start the demo with `pnpm --filter @zerodev/signer-demo dev`.
+3. Sign in, open the Mint or Batch tab on Sepolia or Arbitrum Sepolia, and tick the checkbox.
+
+Delays need one more step, because QStash calls back over the internet and cannot reach localhost:
+
+1. Run `cloudflared tunnel --url http://localhost:3000`.
+2. Put the printed `https://….trycloudflare.com` URL in `QSTASH_RECEIVE_URL`.
+3. Wait about a minute before the first scheduled send. QStash looks up the hostname when it
+   accepts a message, and a new tunnel hostname takes a few seconds to appear in DNS.
+
+## Limits of the demo
+
+- **Testnets only.** `demoChains.ts` refuses every other chain on both sides.
+- **One process.** The send queue and the delivery outcomes live in process memory. On a host that
+  runs several instances, such as Vercel, two sends for one account can still collide, and the jobs
+  table can show a delivered job without its transaction hash.
+- **Open routes.** The routes have no authentication. Anyone who can reach them can spend the
+  project's sponsored gas and QStash messages, and the jobs table shows every visitor's jobs.
+- **Receive URL must match.** `receive` verifies the QStash signature against
+  `QSTASH_RECEIVE_URL`. If QStash calls a different domain than the one configured, the check
+  fails with `invalid QStash signature`.
