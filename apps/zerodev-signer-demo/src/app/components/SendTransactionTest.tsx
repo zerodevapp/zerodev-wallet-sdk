@@ -81,6 +81,9 @@ const DELAY_OPTIONS = [
 /** How many times the batch is sent, one frequency interval apart. */
 const REPETITION_OPTIONS = [1, 2, 3] as const;
 
+/** How long an approval outlives its last send. Covers a late delivery and the wait for a block. */
+const APPROVAL_MARGIN_SECONDS = 10 * 60;
+
 function formatTime(ms?: number) {
   return ms ? new Date(ms).toLocaleTimeString() : "";
 }
@@ -522,7 +525,15 @@ export function SendTransactionTest({
     const signer = await fetchSigner();
 
     setAgentStep("grant");
-    const approval = await grantPermission({ connector, publicClient, signer: signer.address, policies: [policy] });
+    // The approval covers one user op per send and expires soon after the last one.
+    const approval = await grantPermission({
+      connector,
+      publicClient,
+      signer: signer.address,
+      policies: [policy],
+      validUntil: Math.floor(Date.now() / 1000) + delaySeconds * effectiveRepetitions + APPROVAL_MARGIN_SECONDS,
+      maxUses: effectiveRepetitions,
+    });
 
     setAgentStep("send");
     if (delaySeconds > 0) {

@@ -1,5 +1,6 @@
 import { signerToEcdsaValidator } from "@zerodev/ecdsa-validator";
 import { type Policy, serializePermissionAccount, toPermissionValidator } from "@zerodev/permissions";
+import { toRateLimitPolicy, toTimestampPolicy } from "@zerodev/permissions/policies";
 import { toECDSASigner } from "@zerodev/permissions/signers";
 import { addressToEmptyAccount, createKernelAccount } from "@zerodev/sdk";
 import { getEntryPoint, KERNEL_V3_3 } from "@zerodev/sdk/constants";
@@ -34,19 +35,26 @@ export async function fetchSigner(): Promise<Signer> {
 
 /**
  * 2. The embedded wallet, as owner, approves `signer` acting on its account
- *    under `policies`. Returns the serialized approval the backend needs; the
- *    enable signature inside it is the owner's.
+ *    under `policies`, until `validUntil` and for at most `maxUses` user ops.
+ *    Returns the serialized approval the backend needs; the enable signature
+ *    inside it is the owner's.
  */
 export async function grantPermission({
   connector,
   publicClient,
   signer,
   policies,
+  validUntil,
+  maxUses,
 }: {
   connector: Connector;
   publicClient: PublicClient;
   signer: Hex;
   policies: Policy[];
+  /** Unix seconds. The chain rejects the agent's user ops after this. */
+  validUntil: number;
+  /** How many user ops the agent may send under this approval, in total. */
+  maxUses: number;
 }): Promise<string> {
   const store = await (connector as unknown as ConnectorWithStore).getStore();
   const eoaAccount = store.getState().eoaAccount;
@@ -56,7 +64,9 @@ export async function grantPermission({
     entryPoint,
     kernelVersion,
     signer: await toECDSASigner({ signer: addressToEmptyAccount(signer) }),
-    policies,
+    // The chain enforces both limits, so a copied approval stops working once
+    // the sends it was made for have run, or at `validUntil` if they never do.
+    policies: [...policies, toTimestampPolicy({ validUntil }), toRateLimitPolicy({ count: maxUses })],
   });
 
   // Same account the user already has: same owner, same validator, same address.

@@ -33,8 +33,18 @@ A `route.ts` file is served at its folder path. `backend/execute/route.ts` answe
 4. The server rebuilds the user's Kernel account from the approval, with the server wallet as the
    signer, and sends the calls as one sponsored user op.
 
-The policy inside the approval is enforced on chain. The demo grants a call policy for exactly the
-transfers or the mint in the form, so the backend cannot send anything else from the account.
+The policies inside the approval are enforced on chain. `grantPermission()` always adds two limits
+to the ones the form passes:
+
+- **Call policy, from the form.** Exactly the transfers or the mint in the form, so the backend
+  cannot send anything else from the account.
+- **Timestamp policy.** The approval expires at `validUntil`. The form sets it to 10 minutes after
+  the last scheduled send.
+- **Rate limit policy.** The approval covers `maxUses` user ops in total. The form sets it to the
+  number of sends, so 1 for an instant send and up to 3 for a schedule.
+
+An approval that leaks is therefore worth little. It can only run a send the user already asked
+for, and it stops working once those sends have run or the expiry passes.
 
 ## backend/
 
