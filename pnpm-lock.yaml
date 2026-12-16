@@ -453,8 +453,8 @@ importers:
   packages/data:
     dependencies:
       '@zerodev/data-api-contract':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.6)
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.6)
       '@zerodev/data-api-stamp':
         specifier: ^0.2.1
         version: 0.2.1(zod@4.6.6)
@@ -5372,8 +5372,8 @@ packages:
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
     engines: {node: '>=14.6'}
 
-  '@zerodev/data-api-contract@0.4.0':
-    resolution: {integrity: sha512-MVg/w/GL63AVL+OU6WG0Zz2f7iKuLn0pCfQcKIVEqXt0ZRXhkLBvm64XOKrdqZx7DKk8rzf4svmiY7y40CgQDA==}
+  '@zerodev/data-api-contract@0.5.0':
+    resolution: {integrity: sha512-80SNV6Y03W2rhm0x4aUuURm+kFFRaSpsBXau0i2LihFWC+gPK3uJ9AEw1xwjdMxRJXdWf3YBULXlbMNBL7Q6qw==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       zod: ^4.6.6
@@ -16180,7 +16180,7 @@ snapshots:
 
   '@xmldom/xmldom@0.9.12': {}
 
-  '@zerodev/data-api-contract@0.4.0(zod@4.6.6)':
+  '@zerodev/data-api-contract@0.5.0(zod@4.6.6)':
     dependencies:
       zod: 4.6.6
 

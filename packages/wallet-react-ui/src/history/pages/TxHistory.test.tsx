@@ -149,6 +149,41 @@ describe('TxHistory', () => {
     expect(fetchNextPage).toHaveBeenCalledOnce()
   })
 
+  it('hides Load more when the last page says nothing is behind its cursor', () => {
+    mockQuery(
+      successQuery({
+        hasNextPage: true,
+        data: {
+          pages: [
+            { items: [sendTx], next: 'cursor-1', hasMore: true },
+            { items: [swapTx], next: 'cursor-2', hasMore: false },
+          ],
+          pageParams: [null, 'cursor-1'],
+        },
+      }),
+    )
+    render(<TxHistory dataApi={dataApi} onClose={() => {}} />)
+    expect(screen.getByText('Sent USDC')).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
+  })
+
+  it('shows Load more when the last page says more is behind its cursor', () => {
+    mockQuery(
+      successQuery({
+        hasNextPage: true,
+        data: {
+          pages: [
+            { items: [sendTx], next: 'cursor-1', hasMore: false },
+            { items: [swapTx], next: 'cursor-2', hasMore: true },
+          ],
+          pageParams: [null, 'cursor-1'],
+        },
+      }),
+    )
+    render(<TxHistory dataApi={dataApi} onClose={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeDefined()
+  })
+
   it('keeps the rows and shows the error inline when the next page fails', () => {
     mockQuery(
       successQuery({

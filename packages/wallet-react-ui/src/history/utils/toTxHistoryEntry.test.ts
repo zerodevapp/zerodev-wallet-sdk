@@ -328,7 +328,7 @@ describe('toTxHistoryEntry', () => {
   it('maps an unparsed item with a timestamp to an inert row', () => {
     const entry = toTxHistoryEntry(unparsedWithTimestamp)
     expect(entry).toEqual({
-      id: unparsedWithTimestamp.txHash,
+      id: unparsedWithTimestamp.id,
       icon: 'question',
       title: 'Unknown transaction',
       chain: unparsedWithTimestamp.chain,

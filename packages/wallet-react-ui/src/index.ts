@@ -3,6 +3,16 @@
  * React UI components and enhanced connector for ZeroDev Wallet SDK
  */
 
+// History
+// Re-exported so the hook an app calls is the copy TxHistory calls: both
+// then share one cache entry.
+export {
+  type DataApiChainId,
+  type DataApiEnvironment,
+  dataApiChainId,
+  eip155ChainId,
+  useTransactionHistory,
+} from '@zerodev/wallet-data'
 // Auth
 export { ConnectWallet } from './auth'
 export { useAuth } from './auth/hooks/useAuth'
@@ -25,8 +35,11 @@ export type {
   ZeroDevKitConnectorParams,
 } from './connector.js'
 export { zeroDevWallet } from './connector.js'
-// History
-export { TxHistory, type TxHistoryProps } from './history/pages'
+export {
+  TxHistory,
+  type TxHistoryDataApi,
+  type TxHistoryProps,
+} from './history/pages'
 export { History, type HistoryProps } from './history/pages/History'
 export {
   TransactionDetails,
@@ -36,8 +49,16 @@ export {
   TxHistoryView,
   type TxHistoryViewProps,
 } from './history/pages/TxHistoryView'
-export type { HistoryFeed, TxHistoryEntry } from './history/types'
-export { toTxHistoryEntry } from './history/utils/toTxHistoryEntry'
+export type {
+  HistoryFeed,
+  TxHistoryEntry,
+  TxHistoryStatus,
+} from './history/types'
+export {
+  type AssetFallback,
+  type StackedAsset,
+  toTxHistoryEntry,
+} from './history/utils/toTxHistoryEntry'
 // Kit: both namespaces behind one hook
 export type {
   KitAccount,

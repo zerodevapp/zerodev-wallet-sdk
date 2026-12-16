@@ -72,6 +72,23 @@ error: it throws a `TypeError` before anything is signed or sent. Omit the
 parameter to query every chain. The client sends `chainIds` on every page, but
 the server ignores it whenever `next` is present and follows the cursor instead.
 
+### Working with wagmi chains
+
+Wagmi and viem identify a chain by its number. The Data API uses the ids in
+`DATA_API_CHAIN_IDS`, and they cannot be guessed from the number or the name:
+Sepolia is `ethereum-sepolia`. `DATA_API_CHAINS` maps each id to its
+environment and its EIP-155 chain id, and two helpers convert between them.
+
+```ts
+import { dataApiChainId, eip155ChainId } from '@zerodev/wallet-data'
+
+dataApiChainId(11155111) // 'ethereum-sepolia'
+dataApiChainId(31337) // undefined: the Data API has no history for this chain
+
+eip155ChainId('arbitrum') // 42161
+eip155ChainId(item.chainId) // undefined for a chain newer than this package
+```
+
 ### Refreshing and waiting for a transaction
 
 Ordinary loads (mount, focus, and refetches after the 30 s `staleTime`) are
@@ -99,6 +116,12 @@ async function send() {
 With `wallet_sendCalls`, wait for the receipt's `transactionHash`, not the call
 id. Both methods need a Data API that supports `fresh`; an older one answers
 400.
+
+`hasNextPage` is `true` whenever the last page has a `next` cursor. The Data
+API sends one on any page that has items, so it can lead to an empty page.
+Each page also has `hasMore`, the Data API's best estimate of whether `next`
+leads to more items. Read `data.pages.at(-1)?.hasMore !== false` before
+offering a Load more control. A Data API that predates the flag leaves it out.
 
 `isLoadMoreError` is `true` when the last `fetchNextPage` failed, and
 `isRefreshError` when a refetch or `refresh()` failed with pages loaded. Use
@@ -142,7 +165,7 @@ queryClient.resetQueries({
 })
 ```
 
-The Data API origin is required while this feature is in private preview. A URL
+The Data API origin is required while this feature is in Alpha. A URL
 embedded in a browser or React Native application is observable and should be
 treated as feature configuration, not as a secret.
 
