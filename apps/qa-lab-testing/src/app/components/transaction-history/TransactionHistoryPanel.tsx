@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import {
   DATA_API_CHAIN_IDS,
+  DATA_API_CHAINS,
   type DataApiChainId,
   DataApiError,
   type DataApiEnvironment,
@@ -82,10 +83,18 @@ function ConfiguredTransactionHistoryPanel({
   >(() => new Set());
   const { address } = useAccount();
 
+  const environmentChainIds = DATA_API_CHAIN_IDS.filter(
+    (chainId) => DATA_API_CHAINS[chainId].environment === environment,
+  );
   const chainIds =
     selectedChainIds.size === 0
       ? undefined
-      : DATA_API_CHAIN_IDS.filter((chainId) => selectedChainIds.has(chainId));
+      : environmentChainIds.filter((chainId) => selectedChainIds.has(chainId));
+
+  function switchEnvironment(next: DataApiEnvironment) {
+    setEnvironment(next);
+    setSelectedChainIds(new Set());
+  }
 
   function toggleChainId(chainId: DataApiChainId) {
     setSelectedChainIds((current) => {
@@ -138,7 +147,7 @@ function ConfiguredTransactionHistoryPanel({
                   <button
                     key={value}
                     type="button"
-                    onClick={() => setEnvironment(value)}
+                    onClick={() => switchEnvironment(value)}
                     data-testid={`transaction-history-environment-${value}`}
                     data-active={String(environment === value)}
                     className={cn(
@@ -154,7 +163,7 @@ function ConfiguredTransactionHistoryPanel({
               </div>
 
               <div className="inline-flex flex-wrap rounded-lg border border-[var(--border-warm)] bg-[var(--surface-warm)] p-1">
-                {DATA_API_CHAIN_IDS.map((chainId) => {
+                {environmentChainIds.map((chainId) => {
                   const selected = selectedChainIds.has(chainId);
 
                   return (
