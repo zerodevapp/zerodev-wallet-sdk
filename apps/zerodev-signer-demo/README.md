@@ -62,9 +62,10 @@ set to a Data API origin.
   Arbitrum Sepolia the list is testnet history, on Arbitrum or Base it is
   mainnet history, across every configured chain of that environment the Data
   API covers.
-- **Arbitrum Sepolia has no history.** The Data API does not cover it, so a
-  mint there never appears, and the pill's tooltip says so. New sessions start
-  on Sepolia for that reason.
+- **Arbitrum Sepolia has no history.** It is the chain a new session starts
+  on, and the Data API does not cover it, so a mint there never appears. The
+  pill's tooltip says so, and so does a note above the history card, which
+  then lists Sepolia. Switch to Sepolia to see a mint in History.
 - **New transactions appear on their own.** After a mint or a batch the
   dashboard calls `waitForTransaction` on the same cache entry the widget
   reads, which polls for up to about 51 seconds. Once the Data API has the

@@ -146,9 +146,14 @@ export default function DashboardPage() {
   // every configured chain of that environment the Data API covers.
   const chains = useChains();
   const testnet = Boolean(chain?.testnet);
-  const historyChainIds = chains
-    .filter((configured) => Boolean(configured.testnet) === testnet)
-    .flatMap((configured) => dataApiChainId(configured.id) ?? []);
+  const historyChains = chains.filter(
+    (configured) =>
+      Boolean(configured.testnet) === testnet &&
+      dataApiChainId(configured.id) !== undefined,
+  );
+  const historyChainIds = historyChains.flatMap(
+    (configured) => dataApiChainId(configured.id) ?? [],
+  );
   // One object for the hook and the widget, so both read one cache entry.
   const dataApi: TxHistoryDataApi = {
     baseUrl: DATA_API_BASE_URL ?? "",
@@ -538,6 +543,17 @@ export default function DashboardPage() {
       {DATA_API_BASE_URL && showHistory && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/50 p-4">
           <ThemeSwitches />
+          {chain && !chainHasHistory && (
+            <p
+              role="status"
+              data-testid="history-unsupported-chain"
+              className="max-w-[360px] rounded-xl bg-white px-4 py-2.5 text-center text-xs font-medium leading-5 text-[#423a32] shadow-lg"
+            >
+              History is not available on {chain.name}.
+              {historyChains.length > 0 &&
+                ` Showing ${historyChains.map((covered) => covered.name).join(" and ")}.`}
+            </p>
+          )}
           <TxHistory dataApi={dataApi} onClose={() => setShowHistory(false)} />
         </div>
       )}
