@@ -11,8 +11,16 @@ import { TxHistoryView } from './TxHistoryView'
 
 const pages = longHistoryPages(Date.now())
 
-function ScenarioView(options: ScenarioFeedOptions) {
-  return <TxHistoryView feed={useScenarioFeed(options)} onClose={fn()} />
+function ScenarioView({
+  inline,
+  ...options
+}: ScenarioFeedOptions & { inline?: boolean }) {
+  const feed = useScenarioFeed(options)
+  return inline ? (
+    <TxHistoryView feed={feed} />
+  ) : (
+    <TxHistoryView feed={feed} onClose={fn()} />
+  )
 }
 
 const meta = {
@@ -76,6 +84,10 @@ export const Chains: Story = {
 
 export const Testnet: Story = {
   render: () => <ScenarioView pages={[SCENARIOS.testnet]} />,
+}
+
+export const Inline: Story = {
+  render: () => <ScenarioView inline pages={[SCENARIOS.allOperations]} />,
 }
 
 export const Formatting: Story = {
