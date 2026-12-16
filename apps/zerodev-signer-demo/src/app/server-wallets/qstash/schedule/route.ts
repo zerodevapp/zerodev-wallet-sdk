@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { requireAccountSignature } from "../../backend/accountSignature";
 import { parseExecuteRequest } from "../../backend/agentExecute";
 import { withJsonErrors } from "../../backend/api";
 import { SERVER_WALLET_LABEL, qstashClient, receiveUrl, type ScheduledBatch } from "../qstash";
@@ -16,6 +17,7 @@ const MAX_REPETITIONS = 3;
 export const POST = withJsonErrors(async (request: Request) => {
   const body = (await request.json()) as { delaySeconds?: unknown; repetitions?: unknown; summary?: unknown };
   const execute = parseExecuteRequest(body);
+  await requireAccountSignature(body, execute);
   const delay = Number(body.delaySeconds);
   if (!Number.isInteger(delay) || delay < 1 || delay > 7 * 24 * 3600) {
     return NextResponse.json({ error: "delaySeconds must be an integer between 1 and 7 days" }, { status: 400 });

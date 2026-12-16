@@ -6,8 +6,10 @@ import { addressToEmptyAccount, createKernelAccount } from "@zerodev/sdk";
 import { getEntryPoint, KERNEL_V3_3 } from "@zerodev/sdk/constants";
 import type { createZeroDevWalletStore } from "@zerodev/wallet-react";
 import type { Hex, PublicClient } from "viem";
-import type { Connector } from "wagmi";
+import type { Config, Connector } from "wagmi";
+import { signMessage } from "wagmi/actions";
 import { readJson } from "./readJson";
+import { requestMessage } from "./signedRequest";
 
 /**
  * Browser side of the server-wallet flow, used by the mint and batch forms.
@@ -24,6 +26,9 @@ type ConnectorWithStore = { getStore(): Promise<ReturnType<typeof createZeroDevW
 
 const entryPoint = getEntryPoint("0.7");
 const kernelVersion = KERNEL_V3_3;
+
+/** How long the backend accepts a signed request. Covers clock drift between browser and server. */
+const REQUEST_TTL_MS = 5 * 60_000;
 
 /** 1. The server wallet address a permission should name as its signer. */
 export async function fetchSigner(): Promise<Signer> {
@@ -90,12 +95,25 @@ export async function grantPermission({
   return serializePermissionAccount(account);
 }
 
+/**
+ * Adds the account's signature over `payload` and a deadline. The backend acts
+ * only on a request the approval's account signed, so a copied approval alone
+ * cannot call it.
+ */
+export async function signRequest<T extends object>(config: Config, payload: T) {
+  const expires = Date.now() + REQUEST_TTL_MS;
+  const signature = await signMessage(config, { message: requestMessage(payload, expires) });
+  return { ...payload, expires, signature };
+}
+
 /** 3. The backend sends `calls` from the user's account in one user op, signed by the server wallet. */
 export async function sendViaAgent({
+  config,
   approval,
   chainId,
   calls,
 }: {
+  config: Config;
   approval: string;
   chainId: number;
   calls: AgentCall[];
@@ -103,7 +121,7 @@ export async function sendViaAgent({
   const res = await fetch("/server-wallets/backend/execute", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ approval, chainId, calls }),
+    body: JSON.stringify(await signRequest(config, { approval, chainId, calls })),
   });
   const data = await readJson<Sent>(res);
   if (!res.ok || !data.txHash) throw new Error(data.error ?? `execute failed (${res.status})`);

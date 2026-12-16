@@ -12,8 +12,9 @@ added is in this folder.
 
 | Path | Runs in | Job |
 |---|---|---|
-| `agent.ts` | browser | Reads the server wallet's address, grants the permission, calls the backend |
+| `agent.ts` | browser | Reads the server wallet's address, grants the permission, signs and sends requests to the backend |
 | `demoChains.ts` | both | The chains the demo may act on. Testnets only |
+| `signedRequest.ts` | both | The message the account signs to authorize one request |
 | `readJson.ts` | browser | Reads a fetch response that may not be JSON |
 | `backend/` | server | Executes the calls the client sends. This is the part to copy |
 | `qstash/` | server, one browser file | Optional. Delays and repeats a send with QStash |
@@ -28,9 +29,10 @@ A `route.ts` file is served at its folder path. `backend/execute/route.ts` answe
 2. The browser calls `grantPermission()`. The user's wallet signs a permission that names that
    address as its signer and lists the policies it must obey. The result is one string, the
    `approval`.
-3. The browser calls `sendViaAgent()`, which posts `{ approval, chainId, calls }` to
-   `/server-wallets/backend/execute`.
-4. The server rebuilds the user's Kernel account from the approval, with the server wallet as the
+3. The browser calls `sendViaAgent()`. The user's wallet signs the request, and the browser posts
+   `{ approval, chainId, calls, expires, signature }` to `/server-wallets/backend/execute`.
+4. The server checks that the account in the approval signed the request.
+5. The server rebuilds the user's Kernel account from the approval, with the server wallet as the
    signer, and sends the calls as one sponsored user op.
 
 The policies inside the approval are enforced on chain. `grantPermission()` always adds two limits
@@ -46,6 +48,24 @@ to the ones the form passes:
 An approval that leaks is therefore worth little. It can only run a send the user already asked
 for, and it stops working once those sends have run or the expiry passes.
 
+## Who may call the backend
+
+`execute` and `schedule` act only on a request that the account in the approval signed. A copied
+approval is not enough to call them.
+
+- **Browser.** `signRequest()` in `agent.ts` has the connected wallet sign
+  `requestMessage(body, expires)` from `signedRequest.ts`. The message holds a keccak256 digest of
+  the JSON body and a deadline 5 minutes ahead.
+- **Server.** `requireAccountSignature()` in `backend/accountSignature.ts` rebuilds the message from
+  the body it received and passes it to viem's `verifyMessage` with the approval's account address.
+  A missing signature, a changed body, another signer or a passed deadline gets a 401.
+- **All three wallet modes.** `verifyMessage` asks the chain whether the account accepts the
+  signature, so the check holds for a plain EOA, a deployed Kernel account and one not deployed yet.
+
+A signed request is not single-use. Someone who captures one can send it again until the deadline,
+and the rate limit policy still caps the user ops. The message QStash holds carries no request
+signature. `receive` trusts the QStash signature instead.
+
 ## backend/
 
 | File | Job |
@@ -53,6 +73,7 @@ for, and it stops working once those sends have run or the expiry passes.
 | `serverWallet.ts` | Builds `createZeroDevServerWallet` from env. `signerAddress()` picks the address |
 | `kernel.ts` | Kernel v3.3 and EntryPoint 0.7 constants, the public client, the bundler and paymaster URL |
 | `agentExecute.ts` | `parseExecuteRequest` checks the body. `executeCalls` queues the send. `send` does it |
+| `accountSignature.ts` | `requireAccountSignature` rejects a request the approval's account did not sign |
 | `api.ts` | `withJsonErrors` turns a throw into a JSON error. `requiredEnv` names the missing variable |
 | `signer/route.ts` | `GET /server-wallets/backend/signer` |
 | `execute/route.ts` | `POST /server-wallets/backend/execute` |
@@ -91,8 +112,8 @@ QStash is a hosted queue. The demo uses it to hold a send for a delay and to rep
 | File | Job |
 |---|---|
 | `qstash.ts` | QStash client, signature receiver, `receiveUrl`, `listJobs`, the `ScheduledBatch` message, and the outcome of each delivery |
-| `scheduleViaAgent.ts` | Browser call that schedules a send |
-| `schedule/route.ts` | Publishes one message per repetition, each with a longer delay |
+| `scheduleViaAgent.ts` | Browser call that signs and schedules a send |
+| `schedule/route.ts` | Checks the account's signature, then publishes one message per repetition, each with a longer delay |
 | `receive/route.ts` | QStash posts here when a delay ends. Verifies the `upstash-signature` header, then calls the same `executeCalls` as the instant path |
 | `jobs/route.ts` | The jobs table: QStash's delivery state plus the transaction hash |
 | `cancel/route.ts`, `run-now/route.ts` | The two buttons on a waiting job |
@@ -140,8 +161,11 @@ Delays need one more step, because QStash calls back over the internet and canno
 - **One process.** The send queue and the delivery outcomes live in process memory. On a host that
   runs several instances, such as Vercel, two sends for one account can still collide, and the jobs
   table can show a delivered job without its transaction hash.
-- **Open routes.** The routes have no authentication. Anyone who can reach them can spend the
-  project's sponsored gas and QStash messages, and the jobs table shows every visitor's jobs.
+- **Any wallet may use the backend.** `execute` and `schedule` check that a request comes from the
+  account in its approval. They do not check which accounts may use the demo, so anyone who signs in
+  can spend the project's sponsored gas and QStash messages on their own account.
+- **Open job routes.** `jobs`, `cancel` and `run-now` have no check. The jobs table shows every
+  visitor's jobs, and anyone can cancel a waiting job or run it early.
 - **Receive URL must match.** `receive` verifies the QStash signature against
   `QSTASH_RECEIVE_URL`. If QStash calls a different domain than the one configured, the check
   fails with `invalid QStash signature`.

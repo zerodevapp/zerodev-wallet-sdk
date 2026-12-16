@@ -538,6 +538,7 @@ export function SendTransactionTest({
     setAgentStep("send");
     if (delaySeconds > 0) {
       const result = await scheduleViaAgent({
+        config,
         approval,
         chainId: agentChain.chain.id,
         calls,
@@ -549,7 +550,7 @@ export function SendTransactionTest({
       await refreshJobs();
       return undefined;
     }
-    const sent = await sendViaAgent({ approval, chainId: agentChain.chain.id, calls });
+    const sent = await sendViaAgent({ config, approval, chainId: agentChain.chain.id, calls });
     if (!sent.success) throw new Error("the agent's transaction was included but reverted");
     setAgentSent(sent);
     return sent.txHash;
