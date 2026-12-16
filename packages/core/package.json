@@ -1,6 +1,6 @@
 {
   "name": "@zerodev/wallet-core",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "description": "ZeroDev Wallet SDK built on Turnkey",
   "repository": {
     "type": "git",

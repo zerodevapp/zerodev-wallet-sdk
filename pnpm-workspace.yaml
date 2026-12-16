@@ -31,6 +31,12 @@ overrides:
   # the 2.55.5 ceiling set at the top of this block. Remove once that viem
   # override reaches >=2.58.10.
   'ws@>=8.0.0 <8.23.0': '^8.23.0'
+  # semver 7.8.6 fixes slow range parsing that a crafted range string can turn
+  # into a ReDoS (GHSA-rfgr-cjwv-66j6). @reown/appkit pins semver 7.7.2 exactly
+  # (1.8.11 installed, latest 2.0.0 still does, verified 2026-12-16), so a
+  # lockfile bump cannot reach that copy. Remove once @reown/appkit declares a
+  # range that admits >=7.8.6.
+  'semver@>=7.0.0 <7.8.6': '^7.8.6'
 
 # Security: Only install packages that are at least 24 hours old (1440 minutes)
 # This helps protect against typosquatting and malicious packages
@@ -40,7 +46,7 @@ minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@zerodev/*'
 
-# Acknowledged audit findings we cannot fix by bumping (verified 2026-12-09).
+# Acknowledged audit findings we cannot fix by bumping (verified 2026-12-16).
 # All are pinned by upstream packages or have no patched release. Re-check when
 # the named upstream moves; remove the entry once the finding no longer applies.
 auditConfig:
