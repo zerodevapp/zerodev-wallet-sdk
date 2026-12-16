@@ -4,11 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuthenticators } from "@zerodev/wallet-react";
 import {
   ConnectWallet,
+  dataApiChainId,
   SignUp,
   TxHistory,
+  type TxHistoryDataApi,
   useAuth,
   isCancellationError,
   type KitConnectRequest,
+  useTransactionHistory,
   useZeroDevWalletKit,
 } from "@zerodev/wallet-react-ui";
 import {
@@ -30,13 +33,14 @@ import {
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Address, formatEther, formatUnits, isAddress, parseAbi } from "viem";
-import { useAccount, usePublicClient } from "wagmi";
+import { useAccount, useChains, usePublicClient } from "wagmi";
 import { ChainSelector } from "../components/ChainSelector";
 import { AppHeader } from "../components/AppHeader";
 import { EarnTest } from "../components/earn/EarnTest";
 import { ExportWalletModal } from "../components/ExportWalletModal";
 import { SendTransactionTest } from "../components/SendTransactionTest";
 import { SigningTest } from "../components/SigningTest";
+import { ThemeSwitches } from "../components/ThemeSwitches";
 import { WalletPill } from "../components/WalletPill";
 import { SOLANA_ENABLED } from "../lib/flags";
 import { submitToHubSpot } from "../lib/hubspot";
@@ -138,6 +142,30 @@ export default function DashboardPage() {
   const earnEnabled = connector?.id === ZERODEV_CONNECTOR_ID;
   const visibleTabs = earnEnabled ? tabs : tabs.filter((tab) => tab.id !== "earn");
   const publicClient = usePublicClient({ chainId: chain?.id });
+  // History shows one environment at a time: the selected chain's, across
+  // every configured chain of that environment the Data API covers.
+  const chains = useChains();
+  const testnet = Boolean(chain?.testnet);
+  const historyChainIds = chains
+    .filter((configured) => Boolean(configured.testnet) === testnet)
+    .flatMap((configured) => dataApiChainId(configured.id) ?? []);
+  // One object for the hook and the widget, so both read one cache entry.
+  const dataApi: TxHistoryDataApi = {
+    baseUrl: DATA_API_BASE_URL ?? "",
+    environment: testnet ? "testnet" : "mainnet",
+    // An empty chainIds throws. Leaving it out means every chain.
+    ...(historyChainIds.length > 0 && { chainIds: historyChainIds }),
+  };
+  // Not enabled here: the widget sits in a modal and loads history when it
+  // opens. This hook only waits for new transactions.
+  const history = useTransactionHistory({ ...dataApi, query: { enabled: false } });
+  const chainHasHistory = chain !== undefined && dataApiChainId(chain.id) !== undefined;
+  const onGaslessTransaction = (hash: `0x${string}`) => {
+    setGaslessTxCount((count) => count + 1);
+    // Each wait looks past the server cache up to six times, so it runs
+    // only where the transaction can show up.
+    if (HISTORY_ENABLED && chainHasHistory) void history.waitForTransaction(hash);
+  };
   // Both namespaces behind one hook: account state per side, the installed
   // wallets to offer, and a connect/disconnect that know the cross-namespace
   // rules (a multichain wallet serving both sides, Solana-only connects).
@@ -508,11 +536,9 @@ export default function DashboardPage() {
     <>
       <ExportWalletModal isOpen={showExportModal} onClose={() => setShowExportModal(false)} />
       {DATA_API_BASE_URL && showHistory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <TxHistory
-            dataApi={{ baseUrl: DATA_API_BASE_URL, environment: "testnet" }}
-            onClose={() => setShowHistory(false)}
-          />
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/50 p-4">
+          <ThemeSwitches />
+          <TxHistory dataApi={dataApi} onClose={() => setShowHistory(false)} />
         </div>
       )}
       {/* The terminal `authenticated` step renders nothing inside ConnectWallet
@@ -574,7 +600,11 @@ export default function DashboardPage() {
                   <button
                     onClick={() => setShowHistory(true)}
                     className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-white px-3 text-xs font-semibold text-[#423a32] transition-colors hover:bg-[var(--surface-warm)]"
-                    title="Transaction history"
+                    title={
+                      chainHasHistory
+                        ? "Transaction history"
+                        : `History is not available on ${chain?.name ?? "this chain"}`
+                    }
                   >
                     <History className="h-3.5 w-3.5" />
                     History
@@ -702,7 +732,7 @@ export default function DashboardPage() {
               {activeTab === "mint" && (
                 <SendTransactionTest
                   mode="mint-nft"
-                  onGaslessTransaction={() => setGaslessTxCount((count) => count + 1)}
+                  onGaslessTransaction={onGaslessTransaction}
                 />
               )}
               {activeTab === "send" && (
@@ -710,7 +740,7 @@ export default function DashboardPage() {
                   mode="send-eth"
                   batchAsset={selectedAsset}
                   onBatchAssetChange={setSelectedAsset}
-                  onGaslessTransaction={() => setGaslessTxCount((count) => count + 1)}
+                  onGaslessTransaction={onGaslessTransaction}
                 />
               )}
               {activeTab === "earn" && earnEnabled && <EarnTest />}
