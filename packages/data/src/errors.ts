@@ -1,3 +1,5 @@
+import { DataApiErrorResponseSchema } from '@zerodev/data-api-contract'
+
 export class DataApiError extends Error {
   readonly status: number
   readonly body: unknown
@@ -10,7 +12,12 @@ export class DataApiError extends Error {
     url: string
     retryAfterMs?: number
   }) {
-    super(`Data API request failed with status ${options.status}`)
+    const reason = DataApiErrorResponseSchema.safeParse(options.body)
+    super(
+      `Data API request failed with status ${options.status}${
+        reason.success ? `: ${reason.data.error}` : ''
+      }`,
+    )
     this.name = 'DataApiError'
     this.status = options.status
     this.body = options.body
