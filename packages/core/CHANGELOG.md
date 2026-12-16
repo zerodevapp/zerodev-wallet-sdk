@@ -1,5 +1,13 @@
 # @zerodev/wallet-core
 
+## 0.0.9
+
+### Patch Changes
+
+- 69c492f: feat: email OTP and magic-link logins verify the code through the KMS (`POST /auth/verify/otp`) and log in with a stamp login in the user's sub-org, instead of verifying with the Turnkey Auth Proxy and logging in with `login/otp`. The verification token never reaches the client: the KMS keeps it and the session key's login stamp carries an alias of it. The `verifyOtp` and magic-link `verify` results of `auth()` now carry the user's registration (`subOrganizationId`, `userId`, `walletAddresses`) with the `session`. Needs a KMS whose Turnkey policy allows it to verify OTPs (DPL-950).
+- 0667c7a: feat: `verifyOTP` action, which verifies an OTP through the KMS (`POST /auth/verify/otp`) and returns the user's registration with an alias of the verification token. `loginWithStamp` takes an optional `sessionToken` (the alias, carried by the stamp) and `stamper` override, and now sends `organizationId` in the request body as well as signing it. The SDK's email login keeps using the Auth Proxy until the next release; the new route needs the KMS policy rollout (DPL-950) before it works.
+- 27fd57f: refactor: remove the Turnkey Auth Proxy client and the legacy OTP login, which the KMS `verify/otp` route replaced. Removed from the package root and the `./actions` entry point: `loginWithOTP`, `LoginWithOTPParameters`, `LoginWithOTPReturnType`, `getAuthProxyConfigId` and `GetAuthProxyConfigIdReturnType`; removed from `ZeroDevWalletActions`: `loginWithOTP` and `getAuthProxyConfigId`. `createAuthProxyClient`, `buildClientSignature` and `derToRawSignature` were internal and are gone too.
+
 ## 0.0.8
 
 ### Patch Changes

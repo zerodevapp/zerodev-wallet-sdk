@@ -1,5 +1,14 @@
 # @zerodev/wallet-react
 
+## 0.0.13
+
+### Patch Changes
+
+- Updated dependencies [69c492f]
+- Updated dependencies [0667c7a]
+- Updated dependencies [27fd57f]
+  - @zerodev/wallet-core@0.0.9
+
 ## 0.0.12
 
 ### Patch Changes
