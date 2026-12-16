@@ -82,11 +82,30 @@ export function Playground({
   const keyCounter = useRef(0)
   const sheetRef = useRef<HTMLElement>(null)
   const pullTabRef = useRef<HTMLButtonElement>(null)
+  const [unitsOpen, setUnitsOpen] = useState(false)
+  const unitsRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!unitsOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setUnitsOpen(false)
+    }
+    const onPointerDown = (e: PointerEvent) => {
+      if (!unitsRef.current?.contains(e.target as Node)) setUnitsOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [unitsOpen])
 
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      // Escape closes the units dropdown first, then the sheet.
+      if (e.key === 'Escape' && !unitsOpen) setOpen(false)
     }
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node
@@ -100,7 +119,7 @@ export function Playground({
       window.removeEventListener('keydown', onKey)
       document.removeEventListener('pointerdown', onPointerDown)
     }
-  }, [open])
+  }, [open, unitsOpen])
 
   const walletCount = items.filter((i) => i.type === 'wallet').length
 
@@ -238,7 +257,7 @@ export function Playground({
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open sign-up playground"
-        className="fixed left-0 top-1/2 z-30 -translate-y-1/2 cursor-pointer rounded-r-xl border border-l-0 border-[var(--accent-warm)]/40 bg-white/90 px-2 py-4 text-[#9a3412] shadow-lg backdrop-blur transition-colors hover:bg-[var(--accent-warm)]/5"
+        className="fixed left-0 top-1/2 z-30 -translate-y-1/2 cursor-pointer lg:hidden rounded-r-xl border border-l-0 border-[var(--accent-warm)]/40 bg-white/90 px-2 py-4 text-[#9a3412] shadow-lg backdrop-blur transition-colors hover:bg-[var(--accent-warm)]/5"
       >
         <SlidersHorizontal className="mx-auto h-4 w-4" />
         <span className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.15em] [writing-mode:vertical-rl]">
@@ -248,9 +267,8 @@ export function Playground({
 
       <aside
         ref={sheetRef}
-        role="dialog"
         aria-label="Sign-up playground"
-        className={`fixed inset-y-3 left-3 z-50 flex w-[min(520px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-white shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+        className={`fixed inset-y-3 left-3 z-50 flex w-[min(520px,calc(100vw-24px))] flex-col overflow-y-auto rounded-2xl border border-[var(--border-warm)] bg-white shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:sticky lg:inset-y-auto lg:left-auto lg:top-[88px] lg:z-auto lg:h-[calc(100vh-88px)] lg:w-[360px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-y-0 lg:border-l-0 lg:shadow-none lg:transition-none ${
           open ? 'translate-x-0' : '-translate-x-[calc(100%+40px)]'
         }`}
       >
@@ -269,7 +287,7 @@ export function Playground({
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close playground"
-              className="cursor-pointer rounded-md border border-transparent p-2 text-[var(--muted)] transition-colors hover:border-[var(--border-warm)] hover:bg-white hover:text-[var(--ink)]"
+              className="cursor-pointer rounded-md border border-transparent p-2 text-[var(--muted)] transition-colors hover:border-[var(--border-warm)] hover:bg-white hover:text-[var(--ink)] lg:hidden"
             >
               <X className="h-4 w-4" />
             </button>
@@ -315,47 +333,76 @@ export function Playground({
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="px-6 py-5">
           {tab === 'playground' ? (
             <>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
                 Add units
               </p>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {UNIT_DEFS.filter(
-                  // Solana is pre-release: its WalletConnect door stays out
-                  // of the picker, like the Installed Wallets checkbox.
-                  (def) => SOLANA_ENABLED || def.type !== 'solanaWalletConnect',
-                ).map((def) => {
-                  const used = items.some((i) => i.type === def.type)
-                  const active = !def.multi && used
-                  const disabled =
-                    def.type === 'wallet' &&
-                    walletCount >= PINNED_WALLETS.length
-                  const UnitIcon = UNIT_ICON[def.type]
-                  return (
-                    <button
-                      key={def.type}
-                      type="button"
-                      disabled={disabled}
-                      aria-pressed={active}
-                      onClick={() => handleChipClick(def.type, def.multi)}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-40 ${
-                        active
-                          ? 'border-[var(--accent-warm)]/40 bg-[var(--accent-warm)]/5 text-[#c2410c]'
-                          : 'border-[var(--border-warm)] bg-white text-[var(--ink)] hover:border-[var(--accent-warm)]/60 hover:text-[#c2410c]'
-                      }`}
-                    >
-                      <UnitIcon className="h-3.5 w-3.5" />
-                      {def.label}
-                      {active ? (
-                        <Check className="h-3 w-3 opacity-60" />
-                      ) : (
-                        <Plus className="h-3 w-3 opacity-60" />
-                      )}
-                    </button>
-                  )
-                })}
+              <div ref={unitsRef} className="relative mt-2.5">
+                <button
+                  type="button"
+                  aria-expanded={unitsOpen}
+                  onClick={() => setUnitsOpen((v) => !v)}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-[var(--border-warm)] bg-white px-3 py-2 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent-warm)]/60"
+                >
+                  {items.length === 0
+                    ? 'Select units'
+                    : `${items.length} selected`}
+                  <ChevronDown
+                    className={`h-4 w-4 text-[var(--muted)] transition-transform ${
+                      unitsOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {unitsOpen && (
+                  <ul className="absolute inset-x-0 top-full z-10 mt-1 rounded-xl border border-[var(--border-warm)] bg-white p-1 shadow-lg">
+                    {UNIT_DEFS.filter(
+                      // Solana is pre-release: its WalletConnect door stays out
+                      // of the picker, like the Installed Wallets checkbox.
+                      (def) =>
+                        SOLANA_ENABLED || def.type !== 'solanaWalletConnect',
+                    ).map((def) => {
+                      const count = items.filter(
+                        (i) => i.type === def.type,
+                      ).length
+                      const UnitIcon = UNIT_ICON[def.type]
+                      return (
+                        <li key={def.type} className="flex items-center gap-1">
+                          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-[var(--ink)] hover:bg-[var(--accent-warm)]/5">
+                            <input
+                              type="checkbox"
+                              checked={count > 0}
+                              onChange={() => handleChipClick(def.type, false)}
+                              className="h-4 w-4 cursor-pointer accent-[var(--accent-warm)]"
+                            />
+                            <UnitIcon className="h-3.5 w-3.5 shrink-0 text-[#c2410c]" />
+                            <span className="truncate">{def.label}</span>
+                            {count > 1 && (
+                              <span className="text-xs tabular-nums text-[var(--muted)]">
+                                ×{count}
+                              </span>
+                            )}
+                          </label>
+                          {def.multi && count > 0 && (
+                            <button
+                              type="button"
+                              aria-label={`Add another ${def.label}`}
+                              disabled={
+                                def.type === 'wallet' &&
+                                walletCount >= PINNED_WALLETS.length
+                              }
+                              onClick={() => handleChipClick(def.type, true)}
+                              className="cursor-pointer rounded-md p-2 text-[var(--muted)] transition-colors hover:text-[#c2410c] disabled:cursor-default disabled:opacity-30"
+                            >
+                              <Plus className="h-4 w-4" />
+                            </button>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
               </div>
 
               <p className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
@@ -418,6 +465,35 @@ export function Playground({
                                 ? 'Pinned wallet'
                                 : unitLabel(item)}
                             </span>
+                            <button
+                              type="button"
+                              aria-label={`Move ${unitLabel(item)} up`}
+                              disabled={idx === 0}
+                              onClick={() => move(item.key, -1)}
+                              className="cursor-pointer rounded-md p-1 text-[var(--muted)] transition-colors hover:text-[#c2410c] disabled:cursor-default disabled:opacity-30"
+                            >
+                              <ChevronUp className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Move ${unitLabel(item)} down`}
+                              disabled={idx === items.length - 1}
+                              onClick={() => move(item.key, 1)}
+                              className="cursor-pointer rounded-md p-1 text-[var(--muted)] transition-colors hover:text-[#c2410c] disabled:cursor-default disabled:opacity-30"
+                            >
+                              <ChevronDown className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${unitLabel(item)}`}
+                              onClick={() => remove(item.key)}
+                              className="cursor-pointer rounded-md p-1 text-[var(--muted)] hover:text-red-500"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                          {(item.type === 'wallet' || item.type === 'email') && (
+                            <div className="mt-1.5 flex items-center gap-2 pl-[52px]">
                             {item.type === 'wallet' && (
                               <select
                                 value={item.walletId}
@@ -486,33 +562,8 @@ export function Playground({
                                 </button>
                               </span>
                             )}
-                            <button
-                              type="button"
-                              aria-label={`Move ${unitLabel(item)} up`}
-                              disabled={idx === 0}
-                              onClick={() => move(item.key, -1)}
-                              className="cursor-pointer rounded-md p-1 text-[var(--muted)] transition-colors hover:text-[#c2410c] disabled:cursor-default disabled:opacity-30"
-                            >
-                              <ChevronUp className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Move ${unitLabel(item)} down`}
-                              disabled={idx === items.length - 1}
-                              onClick={() => move(item.key, 1)}
-                              className="cursor-pointer rounded-md p-1 text-[var(--muted)] transition-colors hover:text-[#c2410c] disabled:cursor-default disabled:opacity-30"
-                            >
-                              <ChevronDown className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Remove ${unitLabel(item)}`}
-                              onClick={() => remove(item.key)}
-                              className="cursor-pointer rounded-md p-1 text-[var(--muted)] hover:text-red-500"
-                            >
-                              <X className="h-4 w-4" />
-                            </button>
-                          </div>
+                            </div>
+                          )}
                           {item.type === 'installedWallets' && (
                             <div className="mt-1.5 flex items-center gap-2 pl-[52px]">
                               <input
