@@ -6,7 +6,9 @@ import { TransactionDetails } from './TransactionDetails'
 
 export interface TxHistoryViewProps {
   feed: HistoryFeed
-  onClose: () => void
+  /** Shows the close button. Leave it out when the widget sits inline in a
+   * page and has nothing to close. */
+  onClose?: () => void
   className?: string
   size?: 'sm' | 'md' | 'lg'
 }
@@ -34,7 +36,7 @@ export function TxHistoryView({
             leftButtonIcon: 'chevronLeft',
             onLeftButtonClick: () => setSelectedId(undefined),
           })}
-          onRightButtonClick={onClose}
+          {...(onClose && { onRightButtonClick: onClose })}
         />
       }
     >
