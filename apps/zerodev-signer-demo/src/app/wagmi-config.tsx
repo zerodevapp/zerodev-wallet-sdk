@@ -25,13 +25,18 @@ const mode = process.env.NEXT_PUBLIC_WALLET_MODE as WalletMode | undefined
 // connector registers and the kit hides all WalletConnect flows.
 const wcProjectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
 
+// Sepolia is first, so it is the chain a new session starts on: the Data API
+// has no history for Arbitrum Sepolia, and a first mint there would never
+// show up in History.
+const chains = [sepolia, arbitrumSepolia, ...earnChains] as const
+
 export const config = createConfig({
-  chains: [arbitrumSepolia, sepolia, ...earnChains],
+  chains,
   connectors: [
     zeroDevWallet({
       projectId: process.env.NEXT_PUBLIC_ZERODEV_PROJECT_ID!,
       proxyBaseUrl: process.env.NEXT_PUBLIC_KMS_PROXY_BASE_URL!,
-      chains: [arbitrumSepolia, sepolia, ...earnChains],
+      chains,
       // Bundler/paymaster host override (defaults to the SDK's prod host).
       // CI/e2e sets this to staging to match NEXT_PUBLIC_KMS_PROXY_BASE_URL.
       ...(process.env.NEXT_PUBLIC_ZERODEV_AA_HOST && {
