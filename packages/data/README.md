@@ -165,7 +165,7 @@ queryClient.resetQueries({
 })
 ```
 
-The Data API origin is required while this feature is in private preview. A URL
+The Data API origin is required while this feature is in Alpha. A URL
 embedded in a browser or React Native application is observable and should be
 treated as feature configuration, not as a secret.
 
