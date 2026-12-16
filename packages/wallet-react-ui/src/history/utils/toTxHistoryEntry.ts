@@ -370,7 +370,7 @@ export function toTxHistoryEntry(
   if ('kind' in item) {
     if (item.timestamp === undefined) return undefined
     return {
-      id: item.txHash,
+      id: item.id,
       icon: 'question',
       title: 'Unknown transaction',
       chain: item.chain ?? { name: 'Unknown network' },

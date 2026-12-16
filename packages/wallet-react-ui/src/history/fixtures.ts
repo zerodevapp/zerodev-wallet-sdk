@@ -205,6 +205,7 @@ export const deployTx = transaction(9, {
 
 export const unparsedWithTimestamp: UnparsedTransactionHistoryItem = {
   kind: 'unparsed',
+  id: hash(10),
   txHash: hash(10),
   chainId: 'ethereum-sepolia',
   chain: { id: 'ethereum-sepolia', name: 'Ethereum Sepolia' },
@@ -213,6 +214,7 @@ export const unparsedWithTimestamp: UnparsedTransactionHistoryItem = {
 
 export const unparsedWithoutTimestamp: UnparsedTransactionHistoryItem = {
   kind: 'unparsed',
+  id: hash(11),
   txHash: hash(11),
   chainId: 'ethereum-sepolia',
   chain: { id: 'ethereum-sepolia', name: 'Ethereum Sepolia' },
