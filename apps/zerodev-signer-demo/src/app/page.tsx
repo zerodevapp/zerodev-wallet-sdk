@@ -181,9 +181,17 @@ function LandingPageInner() {
   return (
     <div className="min-h-screen">
       <AppHeader/>
+      <div className="lg:flex">
+      <Playground
+        items={items}
+        onChange={setItems}
+        settings={settings}
+        onSettingsChange={setSettings}
+      />
+      <div className="@container min-w-0 flex-1">
       <main
-        className="mx-auto grid min-h-[calc(100vh-88px)] w-full max-w-[1080px] items-center gap-x-10 gap-y-4 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_400px] lg:px-0 lg:py-12">
-        <section className="mx-auto max-w-xl text-center lg:mx-0 lg:text-left">
+        className="mx-auto grid min-h-[calc(100vh-88px)] w-full max-w-[1080px] items-center gap-x-10 gap-y-4 px-4 py-8 sm:px-6 lg:py-12 @3xl:grid-cols-[1fr_400px] @[1128px]:px-0">
+        <section className="mx-auto max-w-xl text-center @3xl:mx-0 @3xl:text-left">
           <h1 className="font-[var(--font-dm-sans)] text-4xl font-bold leading-[1.06] text-[var(--ink)] sm:text-5xl">
             Embedded Smart Wallets
           </h1>
@@ -210,7 +218,7 @@ function LandingPageInner() {
           </div>
         </section>
 
-        <div className="mx-auto flex w-full flex-col items-center lg:mx-0">
+        <div className="mx-auto flex w-full flex-col items-center @3xl:mx-0">
           <div className="mb-4 flex items-center gap-2">
             <PillSwitch
               checked={mode === 'dark'}
@@ -295,13 +303,8 @@ function LandingPageInner() {
           </p>
         </div>
       </main>
-
-      <Playground
-        items={items}
-        onChange={setItems}
-        settings={settings}
-        onSettingsChange={setSettings}
-      />
+      </div>
+      </div>
     </div>
   )
 }

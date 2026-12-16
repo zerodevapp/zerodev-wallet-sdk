@@ -238,7 +238,7 @@ export function Playground({
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open sign-up playground"
-        className="fixed left-0 top-1/2 z-30 -translate-y-1/2 cursor-pointer rounded-r-xl border border-l-0 border-[var(--accent-warm)]/40 bg-white/90 px-2 py-4 text-[#9a3412] shadow-lg backdrop-blur transition-colors hover:bg-[var(--accent-warm)]/5"
+        className="fixed left-0 top-1/2 z-30 -translate-y-1/2 cursor-pointer lg:hidden rounded-r-xl border border-l-0 border-[var(--accent-warm)]/40 bg-white/90 px-2 py-4 text-[#9a3412] shadow-lg backdrop-blur transition-colors hover:bg-[var(--accent-warm)]/5"
       >
         <SlidersHorizontal className="mx-auto h-4 w-4" />
         <span className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.15em] [writing-mode:vertical-rl]">
@@ -248,9 +248,8 @@ export function Playground({
 
       <aside
         ref={sheetRef}
-        role="dialog"
         aria-label="Sign-up playground"
-        className={`fixed inset-y-3 left-3 z-50 flex w-[min(520px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-white shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+        className={`fixed inset-y-3 left-3 z-50 flex w-[min(520px,calc(100vw-24px))] flex-col overflow-y-auto rounded-2xl border border-[var(--border-warm)] bg-white shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:sticky lg:inset-y-auto lg:left-auto lg:top-[88px] lg:z-auto lg:h-[calc(100vh-88px)] lg:w-[440px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-y-0 lg:border-l-0 lg:shadow-none lg:transition-none 2xl:w-[520px] ${
           open ? 'translate-x-0' : '-translate-x-[calc(100%+40px)]'
         }`}
       >
@@ -269,7 +268,7 @@ export function Playground({
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close playground"
-              className="cursor-pointer rounded-md border border-transparent p-2 text-[var(--muted)] transition-colors hover:border-[var(--border-warm)] hover:bg-white hover:text-[var(--ink)]"
+              className="cursor-pointer rounded-md border border-transparent p-2 text-[var(--muted)] transition-colors hover:border-[var(--border-warm)] hover:bg-white hover:text-[var(--ink)] lg:hidden"
             >
               <X className="h-4 w-4" />
             </button>
@@ -315,7 +314,7 @@ export function Playground({
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="px-6 py-5">
           {tab === 'playground' ? (
             <>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
