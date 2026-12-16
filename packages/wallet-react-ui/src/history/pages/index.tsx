@@ -9,12 +9,19 @@ import { toTxHistoryEntry } from '../utils/toTxHistoryEntry'
 import { TxHistoryView } from './TxHistoryView'
 import { useSignedOut } from './useSignedOut'
 
+/**
+ * What `TxHistory` reads. Pass the same object to `useTransactionHistory` to
+ * share the widget's cache entry, for example to call `waitForTransaction`
+ * after sending.
+ */
+export type TxHistoryDataApi = {
+  baseUrl: string
+  environment?: DataApiEnvironment
+  chainIds?: readonly DataApiChainId[]
+}
+
 export interface TxHistoryProps {
-  dataApi: {
-    baseUrl: string
-    environment?: DataApiEnvironment
-    chainIds?: readonly DataApiChainId[]
-  }
+  dataApi: TxHistoryDataApi
   /** Shows the close button. Leave it out when the widget sits inline in a
    * page and has nothing to close. */
   onClose?: () => void
