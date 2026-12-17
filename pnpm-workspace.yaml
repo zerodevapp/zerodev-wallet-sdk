@@ -38,6 +38,18 @@ overrides:
   # range that admits >=7.8.6.
   'semver@>=7.0.0 <7.8.6': '^7.8.6'
 
+# @zerodev/permissions imports semver and does not list it as a dependency
+# (5.6.5 is the latest and still does not, verified 2026-12-17). Without this
+# entry the import resolves only through the semver link pnpm happens to hoist
+# into node_modules/.pnpm/node_modules. An install on top of cached
+# node_modules can drop that link, and the signer demo build then fails with
+# "Can't resolve 'semver'". The range is the one @zerodev/sdk declares. Remove
+# once @zerodev/permissions lists semver itself.
+packageExtensions:
+  '@zerodev/permissions':
+    dependencies:
+      semver: ^7.6.0
+
 # Security: Only install packages that are at least 24 hours old (1440 minutes)
 # This helps protect against typosquatting and malicious packages
 minimumReleaseAge: 1440
