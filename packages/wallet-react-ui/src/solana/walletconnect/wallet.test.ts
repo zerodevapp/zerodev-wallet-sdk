@@ -191,6 +191,93 @@ describe('getSolanaWalletConnectWallet', () => {
     expect(out?.signedTransaction.subarray(65)).toEqual(tx.subarray(65))
   })
 
+  describe('several transactions in one signTransaction call', () => {
+    const txs = [new Uint8Array([1, 1]), new Uint8Array([2, 2])]
+    const signedTxs = [new Uint8Array([1, 1, 9]), new Uint8Array([2, 2, 9])]
+
+    it('relays one solana_signAllTransactions when the wallet approved it', async () => {
+      const { provider, wallet, account } = connected()
+      provider.request.mockResolvedValueOnce({
+        transactions: signedTxs.map((t) => base64.encode(t)),
+      })
+      const out = await signing(wallet)[
+        'solana:signTransaction'
+      ].signTransaction(
+        { account, transaction: txs[0] as Uint8Array, chain: 'solana:mainnet' },
+        { account, transaction: txs[1] as Uint8Array, chain: 'solana:mainnet' },
+      )
+      expect(provider.request).toHaveBeenCalledTimes(1)
+      expect(provider.request).toHaveBeenCalledWith(
+        {
+          method: 'solana_signAllTransactions',
+          params: { transactions: txs.map((t) => base64.encode(t)) },
+        },
+        SOLANA_CAIP2.mainnet,
+      )
+      expect(out.map((o) => o.signedTransaction)).toEqual(signedTxs)
+    })
+
+    it('refuses a batch answer that is short or malformed', async () => {
+      const { provider, wallet, account } = connected()
+      const inputs = txs.map((transaction) => ({ account, transaction }))
+      provider.request.mockResolvedValueOnce({
+        transactions: [base64.encode(signedTxs[0] as Uint8Array)],
+      })
+      await expect(
+        signing(wallet)['solana:signTransaction'].signTransaction(...inputs),
+      ).rejects.toThrow('returned 1 of 2 transactions')
+      provider.request.mockResolvedValueOnce({})
+      await expect(
+        signing(wallet)['solana:signTransaction'].signTransaction(...inputs),
+      ).rejects.toThrow('returned none of 2 transactions')
+    })
+
+    it('falls back to one request per input when the wallet approved only the single call', async () => {
+      const { provider, wallet, account } = connected(
+        fakeWcSession([mainnet()], {
+          methods: ['solana_signMessage', 'solana_signTransaction'],
+        }),
+      )
+      provider.request
+        .mockResolvedValueOnce({
+          transaction: base64.encode(signedTxs[0] as Uint8Array),
+        })
+        .mockResolvedValueOnce({
+          transaction: base64.encode(signedTxs[1] as Uint8Array),
+        })
+      const out = await signing(wallet)[
+        'solana:signTransaction'
+      ].signTransaction(...txs.map((transaction) => ({ account, transaction })))
+      expect(provider.request).toHaveBeenCalledTimes(2)
+      expect(provider.request.mock.calls.map(([args]) => args.method)).toEqual([
+        'solana_signTransaction',
+        'solana_signTransaction',
+      ])
+      expect(out.map((o) => o.signedTransaction)).toEqual(signedTxs)
+    })
+
+    it('falls back to one request per input when the inputs name different chains', async () => {
+      const { provider, wallet, account } = connected(
+        fakeWcSession([mainnet(), `${SOLANA_CAIP2.devnet}:${ADDRESS}`]),
+      )
+      provider.request
+        .mockResolvedValueOnce({
+          transaction: base64.encode(signedTxs[0] as Uint8Array),
+        })
+        .mockResolvedValueOnce({
+          transaction: base64.encode(signedTxs[1] as Uint8Array),
+        })
+      await signing(wallet)['solana:signTransaction'].signTransaction(
+        { account, transaction: txs[0] as Uint8Array, chain: 'solana:mainnet' },
+        { account, transaction: txs[1] as Uint8Array, chain: 'solana:devnet' },
+      )
+      expect(provider.request.mock.calls.map(([, chain]) => chain)).toEqual([
+        SOLANA_CAIP2.mainnet,
+        SOLANA_CAIP2.devnet,
+      ])
+    })
+  })
+
   it('refuses a chain the session does not include', async () => {
     const { wallet, account } = connected()
     await expect(

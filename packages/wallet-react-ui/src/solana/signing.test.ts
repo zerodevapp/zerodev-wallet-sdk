@@ -1,0 +1,215 @@
+import type { WalletAccount } from '@wallet-standard/base'
+import { describe, expect, it, vi } from 'vitest'
+import { buildSolanaSigning } from './signing'
+import type { SolanaConnection, SolanaStandardWallet } from './types'
+
+const account: WalletAccount = {
+  address: '7S3P4HxJpyyigGzodYwHtCxZyUQe9JiBMHyRWXArAaKv',
+  publicKey: new Uint8Array(32).fill(1),
+  chains: ['solana:mainnet', 'solana:devnet'],
+  features: [
+    'solana:signMessage',
+    'solana:signTransaction',
+    'solana:signAndSendTransaction',
+  ],
+}
+
+function connectionWith(
+  features: Record<string, unknown>,
+  connectedAccount: WalletAccount = account,
+): SolanaConnection {
+  const wallet = {
+    version: '1.0.0',
+    name: 'Phantom',
+    icon: 'data:image/svg+xml;base64,',
+    chains: ['solana:mainnet'],
+    accounts: [connectedAccount],
+    features: {
+      'standard:connect': {
+        version: '1.0.0',
+        connect: async () => ({ accounts: [connectedAccount] }),
+      },
+      ...features,
+    },
+  } as unknown as SolanaStandardWallet
+  return {
+    source: 'standard',
+    wallet,
+    account: connectedAccount,
+    address: connectedAccount.address,
+    publicKey: new Uint8Array(connectedAccount.publicKey),
+    chains: ['solana:mainnet', 'solana:devnet'],
+  }
+}
+
+describe('buildSolanaSigning', () => {
+  it('is all null without a connection', () => {
+    expect(buildSolanaSigning(null)).toEqual({
+      signMessage: null,
+      signTransaction: null,
+      signAllTransactions: null,
+      signAndSendTransaction: null,
+    })
+  })
+
+  it('wraps the wallet signing features with the connected account', async () => {
+    const signMessage = vi.fn(async () => [
+      { signature: new Uint8Array([9]), signedMessage: new Uint8Array([1]) },
+    ])
+    const signTransaction = vi.fn(async () => [
+      { signedTransaction: new Uint8Array([2, 2]) },
+    ])
+    const signAndSendTransaction = vi.fn(async () => [
+      { signature: new Uint8Array([3]) },
+    ])
+    const signing = buildSolanaSigning(
+      connectionWith({
+        'solana:signMessage': { version: '1.1.0', signMessage },
+        'solana:signTransaction': {
+          version: '1.0.0',
+          supportedTransactionVersions: ['legacy', 0],
+          signTransaction,
+        },
+        'solana:signAndSendTransaction': {
+          version: '1.0.0',
+          supportedTransactionVersions: ['legacy', 0],
+          signAndSendTransaction,
+        },
+      }),
+    )
+
+    const message = new Uint8Array([104, 105])
+    await expect(signing.signMessage?.(message)).resolves.toEqual({
+      signature: new Uint8Array([9]),
+      signedMessage: new Uint8Array([1]),
+    })
+    expect(signMessage).toHaveBeenCalledWith({ account, message })
+
+    const tx = new Uint8Array([7])
+    await expect(signing.signTransaction?.(tx)).resolves.toEqual(
+      new Uint8Array([2, 2]),
+    )
+    expect(signTransaction).toHaveBeenCalledWith({
+      account,
+      transaction: tx,
+      chain: 'solana:mainnet',
+    })
+
+    await signing.signAndSendTransaction?.(tx, 'solana:devnet', {
+      skipPreflight: true,
+    })
+    expect(signAndSendTransaction).toHaveBeenCalledWith({
+      account,
+      transaction: tx,
+      chain: 'solana:devnet',
+      options: { skipPreflight: true },
+    })
+  })
+
+  describe('signAllTransactions', () => {
+    const feature = () => {
+      const signTransaction = vi.fn(
+        async (...inputs: { transaction: Uint8Array }[]) =>
+          inputs.map(({ transaction }) => ({
+            signedTransaction: new Uint8Array([...transaction, 0xff]),
+          })),
+      )
+      return {
+        signTransaction,
+        signing: buildSolanaSigning(
+          connectionWith({
+            'solana:signTransaction': { version: '1.0.0', signTransaction },
+          }),
+        ),
+      }
+    }
+
+    it('passes every transaction to one signTransaction call, in order', async () => {
+      const { signTransaction, signing } = feature()
+      const txs = [
+        new Uint8Array([1]),
+        new Uint8Array([2]),
+        new Uint8Array([3]),
+      ]
+      await expect(
+        signing.signAllTransactions?.(txs, 'solana:devnet'),
+      ).resolves.toEqual([
+        new Uint8Array([1, 0xff]),
+        new Uint8Array([2, 0xff]),
+        new Uint8Array([3, 0xff]),
+      ])
+      expect(signTransaction).toHaveBeenCalledTimes(1)
+      expect(signTransaction).toHaveBeenCalledWith(
+        { account, transaction: txs[0], chain: 'solana:devnet' },
+        { account, transaction: txs[1], chain: 'solana:devnet' },
+        { account, transaction: txs[2], chain: 'solana:devnet' },
+      )
+    })
+
+    it('defaults every input to the account first chain', async () => {
+      const { signTransaction, signing } = feature()
+      await signing.signAllTransactions?.([new Uint8Array([1])])
+      expect(signTransaction).toHaveBeenCalledWith({
+        account,
+        transaction: new Uint8Array([1]),
+        chain: 'solana:mainnet',
+      })
+    })
+
+    it('signs nothing for an empty list', async () => {
+      const { signTransaction, signing } = feature()
+      await expect(signing.signAllTransactions?.([])).resolves.toEqual([])
+      expect(signTransaction).not.toHaveBeenCalled()
+    })
+
+    it('refuses a wallet answer that is short', async () => {
+      const signTransaction = vi.fn(async () => [
+        { signedTransaction: new Uint8Array([1]) },
+      ])
+      const signing = buildSolanaSigning(
+        connectionWith({
+          'solana:signTransaction': { version: '1.0.0', signTransaction },
+        }),
+      )
+      await expect(
+        signing.signAllTransactions?.([
+          new Uint8Array([1]),
+          new Uint8Array([2]),
+        ]),
+      ).rejects.toThrow('returned 1 of 2 transactions')
+    })
+
+    it('is null alongside signTransaction when the feature is missing', () => {
+      const signing = buildSolanaSigning(connectionWith({}))
+      expect(signing.signTransaction).toBeNull()
+      expect(signing.signAllTransactions).toBeNull()
+    })
+  })
+
+  it('exposes null for features the wallet lacks', () => {
+    const signing = buildSolanaSigning(connectionWith({}))
+    expect(signing.signMessage).toBeNull()
+    expect(signing.signTransaction).toBeNull()
+    expect(signing.signAndSendTransaction).toBeNull()
+  })
+
+  it('exposes null for features the connected account lacks', () => {
+    // The wallet signs transactions, but this account (hardware, say) only
+    // signs messages.
+    const signTransaction = vi.fn()
+    const signing = buildSolanaSigning(
+      connectionWith(
+        {
+          'solana:signMessage': { version: '1.0.0', signMessage: vi.fn() },
+          'solana:signTransaction': { version: '1.0.0', signTransaction },
+        },
+        { ...account, features: ['solana:signMessage'] },
+      ),
+    )
+    expect(signing.signMessage).not.toBeNull()
+    expect(signing.signTransaction).toBeNull()
+    expect(signing.signAllTransactions).toBeNull()
+    expect(signing.signAndSendTransaction).toBeNull()
+    expect(signTransaction).not.toHaveBeenCalled()
+  })
+})

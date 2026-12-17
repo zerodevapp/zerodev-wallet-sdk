@@ -1,6 +1,7 @@
 import type { Connector } from 'wagmi'
 import type { WalletInfo } from '../auth/hooks/useWalletInfo.js'
-import type { SolanaStandardWallet } from '../solana/types.js'
+import type { SolanaSigning } from '../solana/signing.js'
+import type { SolanaConnection, SolanaStandardWallet } from '../solana/types.js'
 
 /**
  * The chain families the kit connects external wallets for: EVM through
@@ -63,10 +64,10 @@ export type KitAccount = {
 }
 
 /**
- * One namespace behind one interface: the same members for every namespace,
- * with the namespace's own implementation and parameter types behind them.
+ * The members every namespace has, with the namespace's own implementation
+ * and parameter types behind them.
  */
-export type KitAdapter<NS extends KitNamespace> = KitAccount & {
+export type KitAdapterCore<NS extends KitNamespace> = KitAccount & {
   namespace: NS
   /** Installed wallets the host can offer. Live; empty during server
    * rendering. */
@@ -81,6 +82,31 @@ export type KitAdapter<NS extends KitNamespace> = KitAccount & {
    * than asked to revoke, which such wallets apply to the whole site. */
   disconnect: () => Promise<void>
 }
+
+/**
+ * What a namespace adds beyond the core. Solana carries its signing, since
+ * the kit owns that side end to end; EVM adds nothing, because wagmi is
+ * already the host's signing layer there (`useSignMessage`,
+ * `useSendTransaction`, `useAccount().connector` for the raw provider), as
+ * it is under AppKit's wagmi adapter.
+ */
+export type KitNamespaceMembers<NS extends KitNamespace> = NS extends 'solana'
+  ? SolanaSigning & {
+      /** The connected wallet, account, public key and chains, for anything
+       * the signing members do not cover: a `@solana/kit` signer, or a
+       * library that takes a Wallet Standard wallet (LiFi's `getWallet`).
+       * `null` while disconnected. */
+      connection: SolanaConnection | null
+    }
+  : unknown
+
+/**
+ * One namespace behind one interface: the shared core plus what the
+ * namespace adds. Hosts generic over namespaces read the core; `kit.solana`
+ * also signs.
+ */
+export type KitAdapter<NS extends KitNamespace> = KitAdapterCore<NS> &
+  KitNamespaceMembers<NS>
 
 /** Every namespace side by side, plus the cross-namespace actions. */
 export type ZeroDevWalletKit = {

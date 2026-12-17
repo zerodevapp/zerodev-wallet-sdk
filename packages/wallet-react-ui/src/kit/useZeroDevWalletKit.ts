@@ -24,8 +24,9 @@ import type {
  * the selection is on their results, never on the hook calls.
  *
  * EVM stays wagmi underneath (chains, balances, signing go through wagmi as
- * before); Solana signing goes through `useSolanaWallet()`. Requires the
- * `zeroDevWallet` connector on the wagmi config.
+ * before); Solana signs through the adapter itself (`kit.solana.signMessage`
+ * and friends, relayed to the wallet). Requires the `zeroDevWallet`
+ * connector on the wagmi config.
  */
 // The namespace overload comes first, and the all-namespaces one refuses a
 // `namespace` outright: overloads resolve in order and a variable (not a

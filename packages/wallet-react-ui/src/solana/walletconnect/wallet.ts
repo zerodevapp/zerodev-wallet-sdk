@@ -64,7 +64,7 @@ export type SolanaWcProvider = {
 
 /** Wallet Standard feature per `solana_*` method. The settled namespace
  * names the methods the wallet approved; the account advertises only those,
- * so the signing handle exposes `null` for the rest instead of a request
+ * so the kit adapter exposes `null` for the rest instead of a request
  * the SDK would refuse. */
 const FEATURE_BY_METHOD: Record<string, IdentifierString> = {
   solana_signMessage: 'solana:signMessage',
@@ -78,6 +78,14 @@ type SessionAccount = WalletAccount & {
   readonly caip2s: readonly string[]
 }
 
+/** The `solana_*` methods the wallet approved. The spec requires a method
+ * list; a wallet that omits it is taken to have approved what was proposed. */
+function approvedMethods(
+  session: SolanaWcSession | undefined,
+): readonly string[] {
+  return session?.namespaces.solana?.methods ?? SOLANA_WALLETCONNECT_METHODS
+}
+
 function accountsOf(session: SolanaWcSession | undefined): SessionAccount[] {
   const byAddress = new Map<string, string[]>()
   for (const entry of session?.namespaces.solana?.accounts ?? []) {
@@ -88,10 +96,7 @@ function accountsOf(session: SolanaWcSession | undefined): SessionAccount[] {
       parsed.caip2,
     ])
   }
-  // The spec requires a method list; a wallet that omits it is taken to have
-  // approved what was proposed.
-  const methods =
-    session?.namespaces.solana?.methods ?? SOLANA_WALLETCONNECT_METHODS
+  const methods = approvedMethods(session)
   const features = Object.entries(FEATURE_BY_METHOD)
     .filter(([method]) => methods.includes(method))
     .map(([, feature]) => feature)
@@ -118,7 +123,7 @@ export function providerOfSolanaWalletConnectWallet(
 
 /**
  * A Wallet Standard wallet backed by a WalletConnect `solana` session, one
- * per provider. The rest of the kit (store slice, hooks, signing handle)
+ * per provider. The rest of the kit (store slice, hooks, kit adapter)
  * then treats a phone wallet exactly like an installed one:
  * `standard:connect` returns the session's accounts, or opens a pairing
  * (the provider emits `display_uri` for the QR) when there is none;
@@ -241,8 +246,49 @@ export function getSolanaWalletConnectWallet(
     'solana:signTransaction': {
       version: '1.0.0',
       supportedTransactionVersions: ['legacy', 0],
-      signTransaction: async (...inputs) =>
-        Promise.all(
+      signTransaction: async (...inputs) => {
+        // Several inputs are one prompt where the wallet approved
+        // `solana_signAllTransactions`, which has no Wallet Standard
+        // counterpart: the standard's batch is this call with several
+        // inputs. That method names no account or chain, so a batch has to
+        // share both; otherwise, and for a wallet that approved only the
+        // single call, each input is its own request and prompt.
+        const [first] = inputs
+        const oneBatch =
+          first !== undefined &&
+          inputs.length > 1 &&
+          approvedMethods(provider.session).includes(
+            'solana_signAllTransactions',
+          ) &&
+          inputs.every(
+            (i) =>
+              i.account.address === first.account.address &&
+              i.chain === first.chain,
+          )
+        if (oneBatch) {
+          const result = await relay<{ transactions?: unknown }>(
+            first.account,
+            first.chain,
+            'solana_signAllTransactions',
+            {
+              transactions: inputs.map((i) => base64.encode(i.transaction)),
+            },
+          )
+          const signed = result.transactions
+          if (
+            !Array.isArray(signed) ||
+            signed.length !== inputs.length ||
+            !signed.every((t) => typeof t === 'string')
+          ) {
+            throw new Error(
+              `Wallet returned ${Array.isArray(signed) ? signed.length : 'none'} of ${inputs.length} transactions`,
+            )
+          }
+          return signed.map((t: string) => ({
+            signedTransaction: base64.decode(t),
+          }))
+        }
+        return Promise.all(
           inputs.map(async ({ account, transaction, chain }) => {
             const result = await relay<{
               signature?: string
@@ -268,7 +314,8 @@ export function getSolanaWalletConnectWallet(
               ),
             }
           }),
-        ),
+        )
+      },
     },
     'solana:signAndSendTransaction': {
       version: '1.0.0',
