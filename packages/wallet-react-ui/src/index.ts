@@ -43,22 +43,21 @@ export type {
   KitAccount,
   KitAccountStatus,
   KitAdapter,
+  KitAdapterCore,
   KitConnectParams,
   KitConnectRequest,
   KitDisconnectParams,
   KitNamespace,
+  KitNamespaceMembers,
   KitWallet,
   ZeroDevWalletKit,
   ZeroDevWalletKitOptions,
 } from './kit/types.js'
 export { useZeroDevWalletKit } from './kit/useZeroDevWalletKit.js'
-// Solana signing (the kit signs nothing: the handle relays to the wallet's
-// own features). Connection state, wallets and connect/disconnect are on
-// `useZeroDevWalletKit`.
-export {
-  type SolanaWalletHandle,
-  useSolanaWallet,
-} from './solana/hooks/useSolanaWallet.js'
+// Solana signing lives on `useZeroDevWalletKit().solana` (the kit signs
+// nothing: the methods relay to the wallet's own features); this is their
+// type.
+export type { SolanaSigning } from './solana/signing.js'
 export type {
   SolanaConnection,
   SolanaConnectionSource,
