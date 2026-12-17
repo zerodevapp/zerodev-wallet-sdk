@@ -4,6 +4,8 @@
  * written. A mismatch here is a call that type-checks and then throws.
  */
 import { describe, expectTypeOf, it } from 'vitest'
+import type { SolanaSigning } from '../solana/signing'
+import type { SolanaConnection } from '../solana/types'
 import type { KitAdapter, ZeroDevWalletKit } from './types'
 import { useZeroDevWalletKit } from './useZeroDevWalletKit'
 
@@ -34,6 +36,21 @@ describe('useZeroDevWalletKit overloads', () => {
     expectTypeOf(useZeroDevWalletKit(options)).toEqualTypeOf<
       KitAdapter<'solana'>
     >()
+  })
+
+  it('carries the Solana signing members on the Solana adapter only', () => {
+    const solana = useZeroDevWalletKit({ namespace: 'solana' })
+    expectTypeOf(solana).toMatchTypeOf<SolanaSigning>()
+    expectTypeOf(solana.connection).toEqualTypeOf<SolanaConnection | null>()
+    expectTypeOf(solana.signAllTransactions).toEqualTypeOf<
+      SolanaSigning['signAllTransactions']
+    >()
+    expectTypeOf(useZeroDevWalletKit().solana).toMatchTypeOf<SolanaSigning>()
+
+    const evm = useZeroDevWalletKit({ namespace: 'eip155' })
+    expectTypeOf(evm).not.toHaveProperty('signMessage')
+    expectTypeOf(evm).not.toHaveProperty('connection')
+    expectTypeOf(useZeroDevWalletKit().eip155).not.toHaveProperty('signMessage')
   })
 
   it('refuses a namespace that widened to string', () => {
