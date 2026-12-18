@@ -64,11 +64,13 @@ export type SolanaWcProvider = {
 
 /** Wallet Standard feature per `solana_*` method. The settled namespace
  * names the methods the wallet approved; the account advertises only those,
- * so the kit adapter exposes `null` for the rest instead of a request
- * the SDK would refuse. */
+ * so the kit adapter rejects the rest up front instead of sending a request
+ * the SDK would refuse. Either transaction-signing method serves
+ * `solana:signTransaction`: the batch one signs a list of one as well. */
 const FEATURE_BY_METHOD: Record<string, IdentifierString> = {
   solana_signMessage: 'solana:signMessage',
   solana_signTransaction: 'solana:signTransaction',
+  solana_signAllTransactions: 'solana:signTransaction',
   solana_signAndSendTransaction: 'solana:signAndSendTransaction',
 }
 
@@ -97,9 +99,13 @@ function accountsOf(session: SolanaWcSession | undefined): SessionAccount[] {
     ])
   }
   const methods = approvedMethods(session)
-  const features = Object.entries(FEATURE_BY_METHOD)
-    .filter(([method]) => methods.includes(method))
-    .map(([, feature]) => feature)
+  const features = [
+    ...new Set(
+      Object.entries(FEATURE_BY_METHOD)
+        .filter(([method]) => methods.includes(method))
+        .map(([, feature]) => feature),
+    ),
+  ]
   return [...byAddress.entries()].map(([address, caip2s]) => ({
     address,
     publicKey: base58.decode(address),
@@ -151,6 +157,48 @@ export function getSolanaWalletConnectWallet(
     const caip2 = session.caip2s.find((c) => caip2ToSolanaChain(c) === target)
     if (!caip2) throw new Error(`The session does not include ${target}`)
     return provider.request({ method, params }, caip2) as Promise<T>
+  }
+
+  /**
+   * `fn` over `inputs` one at a time, in order, stopping at the first
+   * rejection. Every request is a prompt on the wallet, and a wallet queues
+   * them: fired together, a rejection of one would settle the whole call
+   * while the others stay open for the user to approve into nowhere, or
+   * worse for a send, into the chain.
+   */
+  const sequentially = async <I, O>(
+    inputs: readonly I[],
+    fn: (input: I) => Promise<O>,
+  ): Promise<O[]> => {
+    const outputs: O[] = []
+    for (const input of inputs) outputs.push(await fn(input))
+    return outputs
+  }
+
+  /** One `solana_signAllTransactions` request for `transactions`, all for
+   * `account` on `chain`, answered in the same order. */
+  const signBatch = async (
+    account: WalletAccount,
+    chain: IdentifierString | undefined,
+    transactions: readonly Uint8Array[],
+  ): Promise<Uint8Array[]> => {
+    const result = await relay<{ transactions?: unknown }>(
+      account,
+      chain,
+      'solana_signAllTransactions',
+      { transactions: transactions.map((t) => base64.encode(t)) },
+    )
+    const signed = result.transactions
+    if (
+      !Array.isArray(signed) ||
+      signed.length !== transactions.length ||
+      !signed.every((t) => typeof t === 'string')
+    ) {
+      throw new Error(
+        `Wallet returned ${Array.isArray(signed) ? signed.length : 'none'} of ${transactions.length} transactions`,
+      )
+    }
+    return signed.map((t: string) => base64.decode(t))
   }
 
   const listeners = new Set<StandardEventsListeners['change']>()
@@ -226,22 +274,20 @@ export function getSolanaWalletConnectWallet(
     },
     'solana:signMessage': {
       version: '1.0.0',
-      signMessage: async (...inputs) =>
-        Promise.all(
-          inputs.map(async ({ account, message }) => {
-            const { signature } = await relay<{ signature: string }>(
-              account,
-              undefined,
-              'solana_signMessage',
-              { message: base58.encode(message), pubkey: account.address },
-            )
-            return {
-              signedMessage: message,
-              signature: base58.decode(signature),
-              signatureType: 'ed25519' as const,
-            }
-          }),
-        ),
+      signMessage: (...inputs) =>
+        sequentially(inputs, async ({ account, message }) => {
+          const { signature } = await relay<{ signature: string }>(
+            account,
+            undefined,
+            'solana_signMessage',
+            { message: base58.encode(message), pubkey: account.address },
+          )
+          return {
+            signedMessage: message,
+            signature: base58.decode(signature),
+            signatureType: 'ed25519' as const,
+          }
+        }),
     },
     'solana:signTransaction': {
       version: '1.0.0',
@@ -251,78 +297,68 @@ export function getSolanaWalletConnectWallet(
         // `solana_signAllTransactions`, which has no Wallet Standard
         // counterpart: the standard's batch is this call with several
         // inputs. That method names no account or chain, so a batch has to
-        // share both; otherwise, and for a wallet that approved only the
-        // single call, each input is its own request and prompt.
+        // share both. Otherwise each input is its own request and prompt:
+        // `solana_signTransaction` where approved, else a batch of one, for
+        // a wallet that approved only the batch method.
+        const approved = approvedMethods(provider.session)
+        const canBatch = approved.includes('solana_signAllTransactions')
+        const canSingle = approved.includes('solana_signTransaction')
         const [first] = inputs
         const oneBatch =
+          canBatch &&
           first !== undefined &&
-          inputs.length > 1 &&
-          approvedMethods(provider.session).includes(
-            'solana_signAllTransactions',
-          ) &&
+          (inputs.length > 1 || !canSingle) &&
           inputs.every(
             (i) =>
               i.account.address === first.account.address &&
               i.chain === first.chain,
           )
         if (oneBatch) {
-          const result = await relay<{ transactions?: unknown }>(
+          const signed = await signBatch(
             first.account,
             first.chain,
-            'solana_signAllTransactions',
-            {
-              transactions: inputs.map((i) => base64.encode(i.transaction)),
-            },
+            inputs.map((i) => i.transaction),
           )
-          const signed = result.transactions
-          if (
-            !Array.isArray(signed) ||
-            signed.length !== inputs.length ||
-            !signed.every((t) => typeof t === 'string')
-          ) {
+          return signed.map((signedTransaction) => ({ signedTransaction }))
+        }
+        return sequentially(inputs, async ({ account, transaction, chain }) => {
+          if (!canSingle) {
+            const [signed] = await signBatch(account, chain, [transaction])
+            return { signedTransaction: signed as Uint8Array }
+          }
+          const result = await relay<{
+            signature?: string
+            transaction?: string
+          }>(account, chain, 'solana_signTransaction', {
+            transaction: base64.encode(transaction),
+          })
+          // Newer wallets return the signed transaction; the spec's
+          // baseline is the signature alone, which we splice in.
+          if (result.transaction) {
+            return { signedTransaction: base64.decode(result.transaction) }
+          }
+          if (!result.signature) {
             throw new Error(
-              `Wallet returned ${Array.isArray(signed) ? signed.length : 'none'} of ${inputs.length} transactions`,
+              'Wallet returned neither a transaction nor a signature',
             )
           }
-          return signed.map((t: string) => ({
-            signedTransaction: base64.decode(t),
-          }))
-        }
-        return Promise.all(
-          inputs.map(async ({ account, transaction, chain }) => {
-            const result = await relay<{
-              signature?: string
-              transaction?: string
-            }>(account, chain, 'solana_signTransaction', {
-              transaction: base64.encode(transaction),
-            })
-            // Newer wallets return the signed transaction; the spec's
-            // baseline is the signature alone, which we splice in.
-            if (result.transaction) {
-              return { signedTransaction: base64.decode(result.transaction) }
-            }
-            if (!result.signature) {
-              throw new Error(
-                'Wallet returned neither a transaction nor a signature',
-              )
-            }
-            return {
-              signedTransaction: withSignature(
-                transaction,
-                base58.decode(account.address),
-                base58.decode(result.signature),
-              ),
-            }
-          }),
-        )
+          return {
+            signedTransaction: withSignature(
+              transaction,
+              base58.decode(account.address),
+              base58.decode(result.signature),
+            ),
+          }
+        })
       },
     },
     'solana:signAndSendTransaction': {
       version: '1.0.0',
       supportedTransactionVersions: ['legacy', 0],
-      signAndSendTransaction: async (...inputs) =>
-        Promise.all(
-          inputs.map(async ({ account, transaction, chain, options }) => {
+      signAndSendTransaction: (...inputs) =>
+        sequentially(
+          inputs,
+          async ({ account, transaction, chain, options }) => {
             const { signature } = await relay<{ signature: string }>(
               account,
               chain,
@@ -333,7 +369,7 @@ export function getSolanaWalletConnectWallet(
               },
             )
             return { signature: base58.decode(signature) }
-          }),
+          },
         ),
     },
   }
