@@ -83,22 +83,34 @@ export type KitAdapterCore<NS extends KitNamespace> = KitAccount & {
   disconnect: () => Promise<void>
 }
 
+/** The Solana adapter beyond the core: signing, and the connection behind
+ * it. */
+export type SolanaAdapterMembers = SolanaSigning & {
+  /** The connected wallet, account, public key and chains, for anything the
+   * signing members do not cover: a `@solana/kit` signer, or a library that
+   * takes a Wallet Standard wallet (LiFi's `getWallet`). `null` while
+   * disconnected. Read it; to end the session go through `disconnect`, so
+   * the kit's state follows (a disconnect called on the wallet itself does
+   * reach the kit through the wallet's change event, but only for wallets
+   * that emit one). */
+  connection: SolanaConnection | null
+}
+
 /**
- * What a namespace adds beyond the core. Solana carries its signing, since
- * the kit owns that side end to end; EVM adds nothing, because wagmi is
- * already the host's signing layer there (`useSignMessage`,
+ * What each namespace adds beyond the core. Solana carries its signing,
+ * since the kit owns that side end to end; EVM adds nothing, because wagmi
+ * is already the host's signing layer there (`useSignMessage`,
  * `useSendTransaction`, `useAccount().connector` for the raw provider), as
- * it is under AppKit's wagmi adapter.
+ * it is under AppKit's wagmi adapter. An interface, so a later adapter can
+ * add its namespace by module augmentation.
  */
-export type KitNamespaceMembers<NS extends KitNamespace> = NS extends 'solana'
-  ? SolanaSigning & {
-      /** The connected wallet, account, public key and chains, for anything
-       * the signing members do not cover: a `@solana/kit` signer, or a
-       * library that takes a Wallet Standard wallet (LiFi's `getWallet`).
-       * `null` while disconnected. */
-      connection: SolanaConnection | null
-    }
-  : unknown
+export interface KitNamespaceMembersMap {
+  eip155: unknown
+  solana: SolanaAdapterMembers
+}
+
+export type KitNamespaceMembers<NS extends KitNamespace> =
+  KitNamespaceMembersMap[NS]
 
 /**
  * One namespace behind one interface: the shared core plus what the

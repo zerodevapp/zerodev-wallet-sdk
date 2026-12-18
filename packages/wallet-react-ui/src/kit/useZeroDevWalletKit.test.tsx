@@ -5,6 +5,7 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 import type { WalletAccount } from '@wallet-standard/base'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthFlowDismissedError } from '../auth/utils/isCancellationError'
+import { SolanaFeatureUnsupportedError } from '../solana/signing'
 import type { SolanaStandardWallet } from '../solana/types'
 import { createStore } from '../store'
 import { useZeroDevWalletKit } from './useZeroDevWalletKit'
@@ -721,13 +722,13 @@ describe('useZeroDevWalletKit', () => {
       return { wallet, account: signedAccount, signMessage, signTransaction }
     }
 
-    it('is all null while disconnected, with no connection', () => {
+    it('declares no feature and rejects signing while disconnected', async () => {
       const { result } = render()
       expect(result.current.solana.connection).toBeNull()
-      expect(result.current.solana.signMessage).toBeNull()
-      expect(result.current.solana.signTransaction).toBeNull()
-      expect(result.current.solana.signAllTransactions).toBeNull()
-      expect(result.current.solana.signAndSendTransaction).toBeNull()
+      expect(result.current.solana.features).toEqual([])
+      await expect(
+        result.current.solana.signMessage(new Uint8Array([1])),
+      ).rejects.toBeInstanceOf(SolanaFeatureUnsupportedError)
     })
 
     it('relays to the connected wallet through the adapter', async () => {
@@ -740,34 +741,42 @@ describe('useZeroDevWalletKit', () => {
       expect(solana.connection?.wallet).toBe(wallet)
       expect(solana.connection?.account).toEqual(account)
       expect(solana.connection?.address).toBe(solana.address)
+      expect(solana.features).toEqual([
+        'solana:signMessage',
+        'solana:signTransaction',
+      ])
 
       const message = new Uint8Array([104, 105])
-      await expect(solana.signMessage?.(message)).resolves.toEqual({
+      await expect(solana.signMessage(message)).resolves.toEqual({
         signature: new Uint8Array([9]),
         signedMessage: new Uint8Array([1]),
       })
       expect(signMessage).toHaveBeenCalledWith({ account, message })
 
       await expect(
-        solana.signAllTransactions?.([
-          new Uint8Array([1]),
-          new Uint8Array([2]),
-        ]),
+        solana.signAllTransactions([new Uint8Array([1]), new Uint8Array([2])]),
       ).resolves.toEqual([new Uint8Array([1, 0xff]), new Uint8Array([2, 0xff])])
       expect(signTransaction).toHaveBeenCalledTimes(1)
       // Nothing declared `solana:signAndSendTransaction`.
-      expect(solana.signAndSendTransaction).toBeNull()
+      await expect(
+        solana.signAndSendTransaction(new Uint8Array([1])),
+      ).rejects.toMatchObject({
+        name: 'SolanaFeatureUnsupportedError',
+        feature: 'solana:signAndSendTransaction',
+        reason: 'wallet',
+      })
     })
 
-    it('offers only what the connected account declares', async () => {
+    it('declares only what the connected account declares', async () => {
       const { wallet } = signingWallet(['solana:signMessage'])
       const { result } = render()
       await act(async () => {
         await result.current.connect({ namespace: 'solana', wallet })
       })
-      expect(result.current.solana.signMessage).not.toBeNull()
-      expect(result.current.solana.signTransaction).toBeNull()
-      expect(result.current.solana.signAllTransactions).toBeNull()
+      expect(result.current.solana.features).toEqual(['solana:signMessage'])
+      await expect(
+        result.current.solana.signTransaction(new Uint8Array([1])),
+      ).rejects.toMatchObject({ reason: 'account' })
     })
 
     it('keeps the methods identity across unrelated re-renders, and drops them on disconnect', async () => {
@@ -785,7 +794,8 @@ describe('useZeroDevWalletKit', () => {
         await result.current.disconnect({ namespace: 'solana' })
       })
       expect(result.current.solana.connection).toBeNull()
-      expect(result.current.solana.signMessage).toBeNull()
+      expect(result.current.solana.features).toEqual([])
+      expect(result.current.solana.signMessage).not.toBe(signMessage)
     })
 
     it('reads the namespaced view the same way', async () => {
@@ -797,7 +807,7 @@ describe('useZeroDevWalletKit', () => {
         await result.current.connect({ wallet })
       })
       expect(result.current.connection?.wallet).toBe(wallet)
-      expect(result.current.signMessage).not.toBeNull()
+      expect(result.current.features).toContain('solana:signMessage')
     })
   })
 
