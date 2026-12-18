@@ -1,5 +1,7 @@
+import type { SolanaChain } from '@solana/wallet-standard-chains'
 import type { Connector } from 'wagmi'
 import type { WalletInfo } from '../auth/hooks/useWalletInfo.js'
+import type { SolanaNetwork } from '../solana/networks.js'
 import type { SolanaSigning } from '../solana/signing.js'
 import type { SolanaConnection, SolanaStandardWallet } from '../solana/types.js'
 
@@ -83,9 +85,19 @@ export type KitAdapterCore<NS extends KitNamespace> = KitAccount & {
   disconnect: () => Promise<void>
 }
 
-/** The Solana adapter beyond the core: signing, and the connection behind
- * it. */
+/** The Solana adapter beyond the core: the app's network, signing, and the
+ * connection behind it. */
 export type SolanaAdapterMembers = SolanaSigning & {
+  /** The cluster the app is on: what signing calls target unless told
+   * otherwise. App-side state, as AppKit's active network is; a wallet is
+   * not switched, and a connected account that does not list this chain
+   * makes signing calls reject. Starts at the host's `defaultChain`. Not
+   * persisted: a host with a saved preference calls `switchChain` on mount. */
+  chain: SolanaChain
+  /** The clusters the host declared (`zeroDevWallet({ solana })`). */
+  networks: readonly SolanaNetwork[]
+  /** Make `chain` current. Throws for a chain the host did not declare. */
+  switchChain: (chain: SolanaChain) => void
   /** The connected wallet, account, public key and chains, for anything the
    * signing members do not cover: a `@solana/kit` signer, or a library that
    * takes a Wallet Standard wallet (LiFi's `getWallet`). `null` while

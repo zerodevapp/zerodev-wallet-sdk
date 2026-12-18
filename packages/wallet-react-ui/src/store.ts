@@ -6,6 +6,10 @@ import {
 } from './auth/authStoreSlice'
 import type { EvmConnectionAtLoad } from './solana/evmAdoptionGuard'
 import {
+  resolveSolanaNetworks,
+  type SolanaNetworksConfig,
+} from './solana/networks'
+import {
   createSolanaStoreSlice,
   type SolanaStoreSlice,
 } from './solana/solanaStoreSlice'
@@ -43,7 +47,11 @@ export type State = {
 } & AuthStoreSlice &
   SolanaStoreSlice
 
-export const createStore = () =>
+export type CreateStoreOptions = {
+  solana?: SolanaNetworksConfig | undefined
+}
+
+export const createStore = ({ solana }: CreateStoreOptions = {}) =>
   create<State>()(
     subscribeWithSelector((set, get, store) => ({
       pendingRequests: [],
@@ -74,6 +82,6 @@ export const createStore = () =>
         set({ userConfirmationListenerActive: active }),
 
       ...createAuthStoreSlice(set, get, store),
-      ...createSolanaStoreSlice(set, get, store),
+      ...createSolanaStoreSlice(resolveSolanaNetworks(solana))(set, get, store),
     })),
   )

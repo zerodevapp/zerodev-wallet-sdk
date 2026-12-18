@@ -209,6 +209,45 @@ describe('buildSolanaSigning', () => {
     })
   })
 
+  describe('chain', () => {
+    const feature = () => {
+      const signTransaction = vi.fn(async () => [
+        { signedTransaction: new Uint8Array([1]) },
+      ])
+      const connection = connectionWith({
+        'solana:signTransaction': { version: '1.0.0', signTransaction },
+      })
+      return { signTransaction, connection }
+    }
+
+    it('defaults every call to the app chain when one is given', async () => {
+      const { signTransaction, connection } = feature()
+      const signing = buildSolanaSigning(connection, 'solana:devnet')
+      await signing.signTransaction(new Uint8Array([1]))
+      expect(signTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ chain: 'solana:devnet' }),
+      )
+      await signing.signTransaction(new Uint8Array([1]), 'solana:mainnet')
+      expect(signTransaction).toHaveBeenLastCalledWith(
+        expect.objectContaining({ chain: 'solana:mainnet' }),
+      )
+    })
+
+    it('rejects a chain the connected account does not list, before the wallet is asked', async () => {
+      const { signTransaction, connection } = feature()
+      const signing = buildSolanaSigning(connection, 'solana:testnet')
+      await expect(
+        signing.signTransaction(new Uint8Array([1])),
+      ).rejects.toThrow(
+        'The connected Phantom account is not available on solana:testnet (it lists solana:mainnet, solana:devnet)',
+      )
+      await expect(
+        signing.signAllTransactions([new Uint8Array([1])], 'solana:testnet'),
+      ).rejects.toThrow('not available on solana:testnet')
+      expect(signTransaction).not.toHaveBeenCalled()
+    })
+  })
+
   it('rejects, naming the wallet, for features the wallet lacks', async () => {
     const signing = buildSolanaSigning(connectionWith({}))
     expect(signing.features).toEqual([])

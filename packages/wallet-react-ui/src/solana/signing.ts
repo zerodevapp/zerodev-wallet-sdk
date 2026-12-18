@@ -115,13 +115,18 @@ const DISCONNECTED: SolanaSigning = {
 
 /**
  * The signing members for `connection`, or the disconnected set (empty
- * `features`, every method rejecting) for none. Pure: the result is bound
- * to the connection's account and chains, so it is rebuilt when the
- * connection changes (an account switch in the wallet makes a new
- * connection) and can be memoised on it.
+ * `features`, every method rejecting) for none. `chain` is the app's
+ * current cluster (`kit.solana.chain`), the default for every call; without
+ * one, the account's first chain. A call on a chain the connected account
+ * does not list rejects before reaching the wallet, instead of the wallet
+ * signing on a cluster the app did not mean. Pure: the result is bound to
+ * the connection and the chain, so it is rebuilt when either changes (an
+ * account switch in the wallet makes a new connection) and can be memoised
+ * on them.
  */
 export function buildSolanaSigning(
   connection: SolanaConnection | null,
+  chain?: SolanaChain,
 ): SolanaSigning {
   if (!connection) return DISCONNECTED
   const { wallet, account } = connection
@@ -130,7 +135,15 @@ export function buildSolanaSigning(
       SolanaSignTransactionFeature &
       SolanaSignAndSendTransactionFeature
   >
-  const defaultChain = connection.chains[0]
+  const defaultChain = chain ?? connection.chains[0]
+  const onChain = (target: SolanaChain | undefined) => {
+    if (target && !connection.chains.includes(target)) {
+      throw new Error(
+        `The connected ${wallet.name} account is not available on ${target} (it lists ${connection.chains.join(', ') || 'no Solana chain'})`,
+      )
+    }
+    return target
+  }
 
   /** The feature, or the rejecting stand-in that says which side lacks it. */
   const feature = <K extends SolanaSigningFeature>(name: K) => {
@@ -161,7 +174,8 @@ export function buildSolanaSigning(
         }
       : signMessageFeature.reject,
     signTransaction: signTransactionFeature.declared
-      ? async (transaction, chain = defaultChain) => {
+      ? async (transaction, target = defaultChain) => {
+          const chain = onChain(target)
           const [result] =
             await signTransactionFeature.declared.signTransaction({
               account,
@@ -176,8 +190,9 @@ export function buildSolanaSigning(
     // takes several inputs, and a wallet answers them in one prompt (the
     // WalletConnect wrapper relays a batch as `solana_signAllTransactions`).
     signAllTransactions: signTransactionFeature.declared
-      ? async (transactions, chain = defaultChain) => {
+      ? async (transactions, target = defaultChain) => {
           if (transactions.length === 0) return []
+          const chain = onChain(target)
           const results = await signTransactionFeature.declared.signTransaction(
             ...transactions.map((transaction) => ({
               account,
@@ -194,7 +209,8 @@ export function buildSolanaSigning(
         }
       : signTransactionFeature.reject,
     signAndSendTransaction: signAndSendFeature.declared
-      ? async (transaction, chain = defaultChain, options) => {
+      ? async (transaction, target = defaultChain, options) => {
+          const chain = onChain(target)
           if (!chain) {
             throw new Error('A Solana chain is required to send a transaction')
           }

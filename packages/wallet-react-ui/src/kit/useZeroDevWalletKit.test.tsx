@@ -641,6 +641,39 @@ describe('useZeroDevWalletKit', () => {
       return { wallet, account: signedAccount, signMessage, signTransaction }
     }
 
+    it('reads the declared networks and the current chain, and switches within them', () => {
+      const { result } = render()
+      expect(result.current.solana.chain).toBe('solana:mainnet')
+      expect(result.current.solana.networks.map((n) => n.chain)).toEqual([
+        'solana:mainnet',
+        'solana:devnet',
+      ])
+      act(() => result.current.solana.switchChain('solana:devnet'))
+      expect(result.current.solana.chain).toBe('solana:devnet')
+      expect(() => result.current.solana.switchChain('solana:testnet')).toThrow(
+        'not among the declared Solana networks',
+      )
+    })
+
+    it('signs on the current chain by default, and follows a switch', async () => {
+      const { wallet, signTransaction } = signingWallet()
+      const { result } = render()
+      await act(async () => {
+        await result.current.connect({ namespace: 'solana', wallet })
+      })
+      await result.current.solana.signTransaction(new Uint8Array([1]))
+      expect(signTransaction).toHaveBeenLastCalledWith(
+        expect.objectContaining({ chain: 'solana:mainnet' }),
+      )
+      // The connected account lists mainnet only (see `solanaAccount`), so
+      // a switch to devnet makes the default call reject before the wallet.
+      act(() => result.current.solana.switchChain('solana:devnet'))
+      await expect(
+        result.current.solana.signTransaction(new Uint8Array([1])),
+      ).rejects.toThrow('not available on solana:devnet')
+      expect(signTransaction).toHaveBeenCalledTimes(1)
+    })
+
     it('declares no feature and rejects signing while disconnected', async () => {
       const { result } = render()
       expect(result.current.solana.connection).toBeNull()
