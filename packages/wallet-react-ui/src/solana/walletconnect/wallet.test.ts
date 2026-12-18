@@ -113,6 +113,41 @@ describe('getSolanaWalletConnectWallet', () => {
     expect(provider.connect).toHaveBeenCalledTimes(1)
   })
 
+  it('proposes the chains it was built with and lists their Wallet Standard names', async () => {
+    const provider = fakeWcProvider()
+    const wallet = getSolanaWalletConnectWallet(provider, {
+      chains: [SOLANA_CAIP2.testnet, SOLANA_CAIP2.mainnet],
+    })
+    expect(wallet.chains).toEqual(['solana:testnet', 'solana:mainnet'])
+    provider.connect.mockImplementationOnce(async () => {
+      provider.session = fakeWcSession([mainnet()])
+    })
+    await wallet.features['standard:connect'].connect()
+    expect(provider.connect).toHaveBeenCalledWith({
+      optionalNamespaces: {
+        solana: expect.objectContaining({
+          chains: [SOLANA_CAIP2.testnet, SOLANA_CAIP2.mainnet],
+        }),
+      },
+    })
+  })
+
+  it('re-reads the accounts when the wallet announces a chain change', () => {
+    const { provider, wallet } = connected()
+    const change = vi.fn()
+    wallet.features['standard:events']?.on('change', change)
+    provider.session = fakeWcSession([
+      mainnet(),
+      `${SOLANA_CAIP2.devnet}:${ADDRESS}`,
+    ])
+    provider.emit('chainChanged', SOLANA_CAIP2.devnet)
+    expect(change).toHaveBeenCalledTimes(1)
+    expect(change.mock.calls[0]?.[0]?.accounts?.[0]?.chains).toEqual([
+      'solana:mainnet',
+      'solana:devnet',
+    ])
+  })
+
   it('names the namespaces a wallet approved when none is Solana', async () => {
     const provider = fakeWcProvider()
     provider.connect.mockImplementation(async () => {

@@ -256,6 +256,15 @@ features, so the wallet shows its prompt.
 // wagmi config: the Solana session door needs `solana: true`
 zeroDevWalletConnect({ projectId, solana: true })
 
+// optional: the clusters the app runs on, and the one signing targets by
+// default. Omitted, mainnet and devnet with mainnet current.
+import { solanaDevnet, solanaMainnet } from '@zerodev/wallet-react-ui'
+zeroDevWallet({
+  projectId,
+  chains,
+  solana: { networks: [solanaMainnet, solanaDevnet], defaultChain: 'solana:devnet' },
+})
+
 // sign-up units
 <SignUp>
   <SignUp.Wallet walletId="metamask" namespaces={['eip155', 'solana']} />
@@ -287,6 +296,8 @@ await solana.signAllTransactions(txs)         // signTransaction, signAllTransac
                                               // signAndSendTransaction; bytes in and out
 solana.features                               // what the wallet and account declare, for gating UI
 solana.connection?.wallet                     // the Wallet Standard wallet and account behind them
+solana.chain / solana.networks                // the app's cluster, and the declared ones
+solana.switchChain('solana:devnet')           // app-side; signing calls follow it
 ```
 
 - `connect()` without a wallet opens the sign-up flow, so `<ConnectWallet />`
@@ -307,6 +318,16 @@ solana.connection?.wallet                     // the Wallet Standard wallet and 
   WalletConnect included. `connection` carries the wallet, account, public key
   and chains for anything else, such as a `@solana/kit` signer or a library
   that takes a Wallet Standard wallet.
+- `chain` is the app's cluster, the default for every signing call, and
+  `switchChain` moves it within the declared `networks`, as AppKit's active
+  network does: the wallet itself is not switched (the Wallet Standard has no
+  call for that), and a connected account that does not list the chain makes
+  the default calls reject before the wallet is asked (`connection.chains`
+  says up front which chains the account serves). It is not persisted; a
+  host with a saved preference calls `switchChain` on mount. The WalletConnect
+  proposal lists the declared networks, so a wallet on another device approves
+  exactly those (`solanaMainnet`, `solanaDevnet`, `solanaTestnet` are exported;
+  spread one to set its `rpcUrl` for your own client).
 - `isReconnecting` is true on the server and the first client render while a
   saved session may still restore, like wagmi's `reconnecting` under
   `ssr: true`; `reconnectOnMount: false` opts a component out of restoring.
@@ -322,12 +343,12 @@ solana.connection?.wallet                     // the Wallet Standard wallet and 
 
 | Export | Description |
 | --- | --- |
-| `zeroDevWallet` | wagmi connector with kit-specific auth extensions. |
+| `zeroDevWallet` | wagmi connector with kit-specific auth extensions. `solana: { networks, defaultChain }` declares the Solana clusters the app runs on. |
 | `zeroDevWalletConnect` | WalletConnect connector preconfigured for the kit (`showQrModal: false`). |
 | `<ConnectWallet />` | Renders the current auth step (sign-in, OTP, verifying, etc.). Props: `logo`, `renderSignUp`, `size`, `onClose`. |
 | `<SignUp />` | Compound sign-up page: `SignUp.Default` plus the composable units (`Passkey`, `Google`, `Email`, `Wallet`, `WalletConnect`, `InstalledWallets`, `MoreWallets`, `Divider`). |
 | `useAuth` | Read / drive the auth flow state. |
-| `useZeroDevWalletKit` | One adapter per namespace (`eip155`, `solana`): status, address, wallet identity, installed wallets, `connect`, `disconnect`; or all adapters plus the cross-namespace `connect` / `disconnect`. The Solana adapter also carries `signMessage`, `signTransaction`, `signAllTransactions`, `signAndSendTransaction` (relayed to the wallet's own features; rejecting with `SolanaFeatureUnsupportedError` where the wallet or account lacks one), `features`, and the raw `connection`. |
+| `useZeroDevWalletKit` | One adapter per namespace (`eip155`, `solana`): status, address, wallet identity, installed wallets, `connect`, `disconnect`; or all adapters plus the cross-namespace `connect` / `disconnect`. The Solana adapter also carries `signMessage`, `signTransaction`, `signAllTransactions`, `signAndSendTransaction` (relayed to the wallet's own features; rejecting with `SolanaFeatureUnsupportedError` where the wallet or account lacks one), `features`, the raw `connection`, and the app's network: `chain`, `networks`, `switchChain`. |
 | `useWalletInfo` | Identity of the connected wallet per namespace, call-compatible with AppKit's. |
 | `SignUp.SolanaWalletConnect` | Sign-up row for a Solana wallet on another device over WalletConnect. |
 | `isCancellationError`, `AuthFlowDismissedError` | Tell a user's cancellation (prompt declined, sheet closed) from a failure. |
