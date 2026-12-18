@@ -265,10 +265,11 @@ zeroDevWalletConnect({ projectId, solana: true })
 ```
 
 Read and drive both sides through one hook. Every namespace is an adapter
-with the same members and its own implementation behind them:
+with the same core members and its own implementation behind them; the
+Solana adapter also signs:
 
 ```tsx
-import { useZeroDevWalletKit, useSolanaWallet } from '@zerodev/wallet-react-ui'
+import { useZeroDevWalletKit } from '@zerodev/wallet-react-ui'
 
 const kit = useZeroDevWalletKit()            // both sides, side by side
 kit.isConnected                              // either side is connected
@@ -281,8 +282,11 @@ const solana = useZeroDevWalletKit({ namespace: 'solana' })  // one adapter
 await solana.connect({ wallet: solana.wallets[0] })          // prompt one wallet
 await solana.connect()                        // open the sign-up sheet instead
 
-const handle = useSolanaWallet()              // signing: signMessage, signTransaction,
-                                              // signAndSendTransaction (null if unsupported)
+await solana.signMessage(bytes)               // signing, relayed to the wallet: signMessage,
+await solana.signAllTransactions(txs)         // signTransaction, signAllTransactions,
+                                              // signAndSendTransaction; bytes in and out
+solana.features                               // what the wallet and account declare, for gating UI
+solana.connection?.wallet                     // the Wallet Standard wallet and account behind them
 ```
 
 - `connect()` without a wallet opens the sign-up flow, so `<ConnectWallet />`
@@ -292,6 +296,17 @@ const handle = useSolanaWallet()              // signing: signMessage, signTrans
 - One multichain wallet can serve both sides. `disconnect({ namespace: 'eip155' })`
   keeps Solana connected through it, and disconnecting Solana ends that
   wallet's unused EVM side so a reload does not log the user back in.
+- The signing members relay to the wallet's own Wallet Standard features, so
+  the wallet shows its prompt; the kit holds no key. Every member is always a
+  function: one the connected wallet cannot serve rejects with
+  `SolanaFeatureUnsupportedError` (`reason`: `disconnected`, `wallet`, or
+  `account`, since a hardware account may sign less than its wallet), so a
+  missing capability is never a silent no-op. `features` lists what the
+  wallet and the connected account both declare, for gating UI up front.
+  `signAllTransactions` is one prompt where the wallet supports it, over
+  WalletConnect included. `connection` carries the wallet, account, public key
+  and chains for anything else, such as a `@solana/kit` signer or a library
+  that takes a Wallet Standard wallet.
 - `isReconnecting` is true on the server and the first client render while a
   saved session may still restore, like wagmi's `reconnecting` under
   `ssr: true`; `reconnectOnMount: false` opts a component out of restoring.
@@ -312,8 +327,7 @@ const handle = useSolanaWallet()              // signing: signMessage, signTrans
 | `<ConnectWallet />` | Renders the current auth step (sign-in, OTP, verifying, etc.). Props: `logo`, `renderSignUp`, `size`, `onClose`. |
 | `<SignUp />` | Compound sign-up page: `SignUp.Default` plus the composable units (`Passkey`, `Google`, `Email`, `Wallet`, `WalletConnect`, `InstalledWallets`, `MoreWallets`, `Divider`). |
 | `useAuth` | Read / drive the auth flow state. |
-| `useZeroDevWalletKit` | One adapter per namespace (`eip155`, `solana`): status, address, wallet identity, installed wallets, `connect`, `disconnect`; or all adapters plus the cross-namespace `connect` / `disconnect`. |
-| `useSolanaWallet` | The connected Solana wallet's signing handle (relayed to the wallet's own features). |
+| `useZeroDevWalletKit` | One adapter per namespace (`eip155`, `solana`): status, address, wallet identity, installed wallets, `connect`, `disconnect`; or all adapters plus the cross-namespace `connect` / `disconnect`. The Solana adapter also carries `signMessage`, `signTransaction`, `signAllTransactions`, `signAndSendTransaction` (relayed to the wallet's own features; rejecting with `SolanaFeatureUnsupportedError` where the wallet or account lacks one), `features`, and the raw `connection`. |
 | `useWalletInfo` | Identity of the connected wallet per namespace, call-compatible with AppKit's. |
 | `SignUp.SolanaWalletConnect` | Sign-up row for a Solana wallet on another device over WalletConnect. |
 | `isCancellationError`, `AuthFlowDismissedError` | Tell a user's cancellation (prompt declined, sheet closed) from a failure. |
