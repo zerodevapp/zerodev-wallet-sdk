@@ -1,6 +1,6 @@
 import type { WalletAccount } from '@wallet-standard/base'
 import { describe, expect, it, vi } from 'vitest'
-import { buildSolanaSigning } from './signing'
+import { buildSolanaSigning, SolanaFeatureUnsupportedError } from './signing'
 import type { SolanaConnection, SolanaStandardWallet } from './types'
 
 const account: WalletAccount = {
@@ -42,14 +42,31 @@ function connectionWith(
   }
 }
 
+/** The rejection of `promise` as a `SolanaFeatureUnsupportedError`. */
+async function unsupported(promise: Promise<unknown>) {
+  const error = await promise.then(
+    () => undefined,
+    (e: unknown) => e,
+  )
+  expect(error).toBeInstanceOf(SolanaFeatureUnsupportedError)
+  return error as SolanaFeatureUnsupportedError
+}
+
 describe('buildSolanaSigning', () => {
-  it('is all null without a connection', () => {
-    expect(buildSolanaSigning(null)).toEqual({
-      signMessage: null,
-      signTransaction: null,
-      signAllTransactions: null,
-      signAndSendTransaction: null,
-    })
+  it('declares nothing and rejects every call without a connection', async () => {
+    const signing = buildSolanaSigning(null)
+    expect(signing.features).toEqual([])
+    const error = await unsupported(signing.signMessage(new Uint8Array([1])))
+    expect(error.reason).toBe('disconnected')
+    expect(error.feature).toBe('solana:signMessage')
+    expect(error.message).toMatch(/No Solana wallet is connected/)
+    for (const call of [
+      signing.signTransaction(new Uint8Array([1])),
+      signing.signAllTransactions([new Uint8Array([1])]),
+      signing.signAndSendTransaction(new Uint8Array([1])),
+    ]) {
+      expect((await unsupported(call)).reason).toBe('disconnected')
+    }
   })
 
   it('wraps the wallet signing features with the connected account', async () => {
@@ -77,16 +94,21 @@ describe('buildSolanaSigning', () => {
         },
       }),
     )
+    expect(signing.features).toEqual([
+      'solana:signMessage',
+      'solana:signTransaction',
+      'solana:signAndSendTransaction',
+    ])
 
     const message = new Uint8Array([104, 105])
-    await expect(signing.signMessage?.(message)).resolves.toEqual({
+    await expect(signing.signMessage(message)).resolves.toEqual({
       signature: new Uint8Array([9]),
       signedMessage: new Uint8Array([1]),
     })
     expect(signMessage).toHaveBeenCalledWith({ account, message })
 
     const tx = new Uint8Array([7])
-    await expect(signing.signTransaction?.(tx)).resolves.toEqual(
+    await expect(signing.signTransaction(tx)).resolves.toEqual(
       new Uint8Array([2, 2]),
     )
     expect(signTransaction).toHaveBeenCalledWith({
@@ -95,7 +117,7 @@ describe('buildSolanaSigning', () => {
       chain: 'solana:mainnet',
     })
 
-    await signing.signAndSendTransaction?.(tx, 'solana:devnet', {
+    await signing.signAndSendTransaction(tx, 'solana:devnet', {
       skipPreflight: true,
     })
     expect(signAndSendTransaction).toHaveBeenCalledWith({
@@ -132,7 +154,7 @@ describe('buildSolanaSigning', () => {
         new Uint8Array([3]),
       ]
       await expect(
-        signing.signAllTransactions?.(txs, 'solana:devnet'),
+        signing.signAllTransactions(txs, 'solana:devnet'),
       ).resolves.toEqual([
         new Uint8Array([1, 0xff]),
         new Uint8Array([2, 0xff]),
@@ -148,7 +170,7 @@ describe('buildSolanaSigning', () => {
 
     it('defaults every input to the account first chain', async () => {
       const { signTransaction, signing } = feature()
-      await signing.signAllTransactions?.([new Uint8Array([1])])
+      await signing.signAllTransactions([new Uint8Array([1])])
       expect(signTransaction).toHaveBeenCalledWith({
         account,
         transaction: new Uint8Array([1]),
@@ -158,7 +180,7 @@ describe('buildSolanaSigning', () => {
 
     it('signs nothing for an empty list', async () => {
       const { signTransaction, signing } = feature()
-      await expect(signing.signAllTransactions?.([])).resolves.toEqual([])
+      await expect(signing.signAllTransactions([])).resolves.toEqual([])
       expect(signTransaction).not.toHaveBeenCalled()
     })
 
@@ -172,28 +194,34 @@ describe('buildSolanaSigning', () => {
         }),
       )
       await expect(
-        signing.signAllTransactions?.([
-          new Uint8Array([1]),
-          new Uint8Array([2]),
-        ]),
+        signing.signAllTransactions([new Uint8Array([1]), new Uint8Array([2])]),
       ).rejects.toThrow('returned 1 of 2 transactions')
     })
 
-    it('is null alongside signTransaction when the feature is missing', () => {
+    it('rejects alongside signTransaction when the feature is missing', async () => {
       const signing = buildSolanaSigning(connectionWith({}))
-      expect(signing.signTransaction).toBeNull()
-      expect(signing.signAllTransactions).toBeNull()
+      expect(signing.features).not.toContain('solana:signTransaction')
+      const error = await unsupported(
+        signing.signAllTransactions([new Uint8Array([1])]),
+      )
+      expect(error.feature).toBe('solana:signTransaction')
+      expect(error.reason).toBe('wallet')
     })
   })
 
-  it('exposes null for features the wallet lacks', () => {
+  it('rejects, naming the wallet, for features the wallet lacks', async () => {
     const signing = buildSolanaSigning(connectionWith({}))
-    expect(signing.signMessage).toBeNull()
-    expect(signing.signTransaction).toBeNull()
-    expect(signing.signAndSendTransaction).toBeNull()
+    expect(signing.features).toEqual([])
+    const error = await unsupported(signing.signMessage(new Uint8Array([1])))
+    expect(error.reason).toBe('wallet')
+    expect(error.message).toBe('Phantom does not support solana:signMessage')
+    expect(
+      (await unsupported(signing.signAndSendTransaction(new Uint8Array([1]))))
+        .feature,
+    ).toBe('solana:signAndSendTransaction')
   })
 
-  it('exposes null for features the connected account lacks', () => {
+  it('rejects for features the connected account lacks, without calling the wallet', async () => {
     // The wallet signs transactions, but this account (hardware, say) only
     // signs messages.
     const signTransaction = vi.fn()
@@ -206,10 +234,14 @@ describe('buildSolanaSigning', () => {
         { ...account, features: ['solana:signMessage'] },
       ),
     )
-    expect(signing.signMessage).not.toBeNull()
-    expect(signing.signTransaction).toBeNull()
-    expect(signing.signAllTransactions).toBeNull()
-    expect(signing.signAndSendTransaction).toBeNull()
+    expect(signing.features).toEqual(['solana:signMessage'])
+    const error = await unsupported(
+      signing.signTransaction(new Uint8Array([1])),
+    )
+    expect(error.reason).toBe('account')
+    expect(error.message).toBe(
+      'The connected Phantom account does not support solana:signTransaction',
+    )
     expect(signTransaction).not.toHaveBeenCalled()
   })
 })

@@ -104,7 +104,8 @@ export function SigningTest() {
   // The dashboard owns the Solana restore; this only reads the slot.
   const solana = useZeroDevWalletKit({ namespace: "solana", reconnectOnMount: false });
   const solanaWalletName = solana.walletInfo?.name ?? "Solana wallet";
-  const solanaCanSign = solana.isConnected && solana.signMessage != null;
+  const solanaCanSign =
+    solana.isConnected && solana.features.includes("solana:signMessage");
 
   const samplePayload = mode === "message" ? message : JSON.stringify(typedData, null, 2);
   const hasModifiedPayload = payload !== samplePayload;
@@ -150,7 +151,7 @@ export function SigningTest() {
   };
 
   const handleSignSolana = async () => {
-    if (!solana.signMessage) return;
+    if (!solanaCanSign) return;
     setError(null);
     setResults((prev) => ({ ...prev, solana: undefined }));
     setIsSigningSolana(true);

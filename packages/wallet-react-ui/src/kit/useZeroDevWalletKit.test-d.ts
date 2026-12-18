@@ -45,6 +45,7 @@ describe('useZeroDevWalletKit overloads', () => {
     expectTypeOf(solana.signAllTransactions).toEqualTypeOf<
       SolanaSigning['signAllTransactions']
     >()
+    expectTypeOf(solana.features).toEqualTypeOf<SolanaSigning['features']>()
     expectTypeOf(useZeroDevWalletKit().solana).toMatchTypeOf<SolanaSigning>()
 
     const evm = useZeroDevWalletKit({ namespace: 'eip155' })

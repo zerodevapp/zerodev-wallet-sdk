@@ -70,15 +70,21 @@ export type {
   KitDisconnectParams,
   KitNamespace,
   KitNamespaceMembers,
+  KitNamespaceMembersMap,
   KitWallet,
+  SolanaAdapterMembers,
   ZeroDevWalletKit,
   ZeroDevWalletKitOptions,
 } from './kit/types.js'
 export { useZeroDevWalletKit } from './kit/useZeroDevWalletKit.js'
 // Solana signing lives on `useZeroDevWalletKit().solana` (the kit signs
-// nothing: the methods relay to the wallet's own features); this is their
-// type.
-export type { SolanaSigning } from './solana/signing.js'
+// nothing: the methods relay to the wallet's own features). A member the
+// wallet cannot serve rejects with `SolanaFeatureUnsupportedError`.
+export {
+  SolanaFeatureUnsupportedError,
+  type SolanaSigning,
+  type SolanaSigningFeature,
+} from './solana/signing.js'
 export type {
   SolanaConnection,
   SolanaConnectionSource,
