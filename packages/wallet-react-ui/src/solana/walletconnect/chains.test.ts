@@ -11,6 +11,7 @@ describe('solana chain ids', () => {
     expect(caip2ToSolanaChain(SOLANA_CAIP2.deprecatedDevnet)).toBe(
       'solana:devnet',
     )
+    expect(caip2ToSolanaChain(SOLANA_CAIP2.testnet)).toBe('solana:testnet')
     expect(caip2ToSolanaChain('solana:nope')).toBeUndefined()
   })
 

@@ -1,6 +1,7 @@
 import {
   SOLANA_DEVNET_CHAIN,
   SOLANA_MAINNET_CHAIN,
+  SOLANA_TESTNET_CHAIN,
   type SolanaChain,
 } from '@solana/wallet-standard-chains'
 
@@ -14,6 +15,7 @@ import {
 export const SOLANA_CAIP2 = {
   mainnet: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
   devnet: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1',
+  testnet: 'solana:4uhcVJyU9pJkvQyS88uRDiswHXSCkY3z',
   /** Ids from before the genesis-hash convention; some wallets still
    * advertise them, so a session proposal lists them too. */
   deprecatedMainnet: 'solana:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZ',
@@ -25,6 +27,7 @@ const CAIP2_TO_CHAIN: Record<string, SolanaChain> = {
   [SOLANA_CAIP2.deprecatedMainnet]: SOLANA_MAINNET_CHAIN,
   [SOLANA_CAIP2.devnet]: SOLANA_DEVNET_CHAIN,
   [SOLANA_CAIP2.deprecatedDevnet]: SOLANA_DEVNET_CHAIN,
+  [SOLANA_CAIP2.testnet]: SOLANA_TESTNET_CHAIN,
 }
 
 /** The Wallet Standard chain for a proposed CAIP-2 id, or undefined. */
@@ -32,10 +35,16 @@ export function caip2ToSolanaChain(caip2: string): SolanaChain | undefined {
   return CAIP2_TO_CHAIN[caip2]
 }
 
-/** What a session proposal asks for: mainnet and devnet under both the
- * current and the deprecated ids, so either kind of wallet can approve. */
-export const SOLANA_WALLETCONNECT_CHAINS: readonly string[] =
-  Object.values(SOLANA_CAIP2)
+/** What a session proposal asks for when the host declared no networks:
+ * mainnet and devnet under both the current and the deprecated ids, so
+ * either kind of wallet can approve. A declared network list replaces it
+ * (see `walletConnectChainsOf`). */
+export const SOLANA_WALLETCONNECT_CHAINS: readonly string[] = [
+  SOLANA_CAIP2.mainnet,
+  SOLANA_CAIP2.deprecatedMainnet,
+  SOLANA_CAIP2.devnet,
+  SOLANA_CAIP2.deprecatedDevnet,
+]
 
 /** The JSON-RPC methods proposed for WalletConnect's `solana` namespace: the
  * three the kit relays, plus the account methods wallets expect a proposal

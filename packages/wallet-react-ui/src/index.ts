@@ -77,6 +77,15 @@ export type {
   ZeroDevWalletKitOptions,
 } from './kit/types.js'
 export { useZeroDevWalletKit } from './kit/useZeroDevWalletKit.js'
+// Solana networks: declared on `zeroDevWallet({ solana })`, read on
+// `useZeroDevWalletKit().solana` (`chain`, `networks`, `switchChain`).
+export {
+  type SolanaNetwork,
+  type SolanaNetworksConfig,
+  solanaDevnet,
+  solanaMainnet,
+  solanaTestnet,
+} from './solana/networks.js'
 // Solana signing lives on `useZeroDevWalletKit().solana` (the kit signs
 // nothing: the methods relay to the wallet's own features). A member the
 // wallet cannot serve rejects with `SolanaFeatureUnsupportedError`.
