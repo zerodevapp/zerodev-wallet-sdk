@@ -256,6 +256,45 @@ describe('getSolanaWalletConnectWallet', () => {
       expect(out.map((o) => o.signedTransaction)).toEqual(signedTxs)
     })
 
+    it('advertises solana:signTransaction for a wallet that approved only the batch method, and signs one through it', async () => {
+      const { provider, wallet, account } = connected(
+        fakeWcSession([mainnet()], {
+          methods: ['solana_signMessage', 'solana_signAllTransactions'],
+        }),
+      )
+      expect(account.features).toContain('solana:signTransaction')
+      provider.request.mockResolvedValueOnce({
+        transactions: [base64.encode(signedTxs[0] as Uint8Array)],
+      })
+      const [out] = await signing(wallet)[
+        'solana:signTransaction'
+      ].signTransaction({ account, transaction: txs[0] as Uint8Array })
+      expect(provider.request).toHaveBeenCalledWith(
+        {
+          method: 'solana_signAllTransactions',
+          params: { transactions: [base64.encode(txs[0] as Uint8Array)] },
+        },
+        SOLANA_CAIP2.mainnet,
+      )
+      expect(out?.signedTransaction).toEqual(signedTxs[0])
+    })
+
+    it('sends fallback requests one at a time and stops at the first rejection', async () => {
+      const { provider, wallet, account } = connected(
+        fakeWcSession([mainnet()], {
+          methods: ['solana_signMessage', 'solana_signTransaction'],
+        }),
+      )
+      provider.request.mockRejectedValueOnce(new Error('User rejected'))
+      await expect(
+        signing(wallet)['solana:signTransaction'].signTransaction(
+          ...txs.map((transaction) => ({ account, transaction })),
+        ),
+      ).rejects.toThrow('User rejected')
+      // The second transaction was never put in front of the user.
+      expect(provider.request).toHaveBeenCalledTimes(1)
+    })
+
     it('falls back to one request per input when the inputs name different chains', async () => {
       const { provider, wallet, account } = connected(
         fakeWcSession([mainnet(), `${SOLANA_CAIP2.devnet}:${ADDRESS}`]),
