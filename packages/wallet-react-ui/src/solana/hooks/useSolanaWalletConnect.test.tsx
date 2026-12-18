@@ -3,6 +3,8 @@
  */
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createStore } from '../../store'
+import { solanaTestnet } from '../networks'
 import { fakeWcProvider } from '../walletconnect/fakeProvider.fixture'
 import { useSolanaWalletConnect } from './useSolanaWalletConnect'
 
@@ -13,6 +15,10 @@ vi.mock('@walletconnect/universal-provider', () => ({
 
 const connectors = vi.hoisted(() => ({ value: [] as unknown[] }))
 vi.mock('wagmi', () => ({ useConnectors: () => connectors.value }))
+let store = createStore()
+vi.mock('../../shared/hooks/useKitStore', () => ({
+  useKitStore: () => store,
+}))
 
 const stamped = () => ({
   uid: crypto.randomUUID(),
@@ -27,6 +33,7 @@ const stamped = () => ({
 
 beforeEach(() => {
   init.fn.mockReset()
+  store = createStore()
 })
 
 describe('useSolanaWalletConnect', () => {
@@ -59,5 +66,14 @@ describe('useSolanaWalletConnect', () => {
     await waitFor(() => expect(result.current.wallet).not.toBeNull())
     expect(result.current.error).toBeNull()
     expect(init.fn).toHaveBeenCalledTimes(2)
+  })
+
+  it('builds the wallet for the networks the host declared', async () => {
+    store = createStore({ solana: { networks: [solanaTestnet] } })
+    connectors.value = [stamped()]
+    init.fn.mockResolvedValueOnce(fakeWcProvider())
+    const { result } = renderHook(() => useSolanaWalletConnect())
+    await waitFor(() => expect(result.current.wallet).not.toBeNull())
+    expect(result.current.wallet?.chains).toEqual(['solana:testnet'])
   })
 })
