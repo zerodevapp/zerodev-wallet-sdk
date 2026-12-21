@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { solanaAdapter } from './kit/solana'
 import { createStore } from './store'
 import type { PendingRequest } from './types'
 
@@ -114,6 +115,44 @@ describe('store', () => {
 
     expect(store1.getState().pendingRequests).toEqual([request])
     expect(store2.getState().pendingRequests).toEqual([])
+  })
+
+  describe('adapters', () => {
+    it('registers the Solana adapter by default and composes its slice', () => {
+      const store = createStore()
+      expect(
+        store.getState().adapters.map((p) => p.definition.namespace),
+      ).toEqual(['solana'])
+      expect(store.getState().solana.status).toBe('disconnected')
+    })
+
+    it('composes only the registered adapters, in order', () => {
+      const none = createStore({ adapters: [] })
+      expect(none.getState().adapters).toEqual([])
+      expect('solana' in none.getState()).toBe(false)
+    })
+
+    it('refuses a namespace registered twice, and the eip155 namespace', () => {
+      expect(() =>
+        createStore({ adapters: [solanaAdapter(), solanaAdapter()] }),
+      ).toThrow('the solana namespace is registered twice')
+      const solana = solanaAdapter()
+      // A copy: the definition object is shared by every solanaAdapter().
+      const evm = {
+        ...solana,
+        definition: { ...solana.definition, namespace: 'eip155' as const },
+      }
+      expect(() => createStore({ adapters: [evm] })).toThrow(
+        "the eip155 namespace is wagmi's",
+      )
+    })
+
+    it('refuses a plugin whose slice is not under its namespace', () => {
+      const wrongKey = { ...solanaAdapter(), createSlice: () => ({}) }
+      expect(() => createStore({ adapters: [wrongKey] })).toThrow(
+        "the solana adapter's createSlice did not produce a slice",
+      )
+    })
   })
 
   describe('auth slice', () => {

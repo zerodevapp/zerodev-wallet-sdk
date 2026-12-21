@@ -59,6 +59,16 @@ export {
   type StackedAsset,
   toTxHistoryEntry,
 } from './history/utils/toTxHistoryEntry'
+// Chain adapters: what `zeroDevWallet({ adapters })` takes, and the contract
+// a new namespace is written to (with `KitWalletMap` and
+// `KitNamespaceMembersMap` augmented for its types).
+export {
+  type AdapterConnectionSlice,
+  createAdapterPlugin,
+  type KitAdapterDefinition,
+  type KitAdapterPlugin,
+} from './kit/adapter.js'
+export { solanaAdapter } from './kit/solana.js'
 // Kit: both namespaces behind one hook
 export type {
   KitAccount,

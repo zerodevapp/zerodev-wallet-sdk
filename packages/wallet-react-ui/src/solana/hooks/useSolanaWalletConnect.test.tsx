@@ -3,6 +3,7 @@
  */
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { solanaAdapter } from '../../kit/solana'
 import { createStore } from '../../store'
 import { solanaTestnet } from '../networks'
 import { fakeWcProvider } from '../walletconnect/fakeProvider.fixture'
@@ -69,7 +70,9 @@ describe('useSolanaWalletConnect', () => {
   })
 
   it('builds the wallet for the networks the host declared', async () => {
-    store = createStore({ solana: { networks: [solanaTestnet] } })
+    store = createStore({
+      adapters: [solanaAdapter({ networks: [solanaTestnet] })],
+    })
     connectors.value = [stamped()]
     init.fn.mockResolvedValueOnce(fakeWcProvider())
     const { result } = renderHook(() => useSolanaWalletConnect())
