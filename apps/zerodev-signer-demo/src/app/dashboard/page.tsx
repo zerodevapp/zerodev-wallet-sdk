@@ -28,7 +28,7 @@ import {
   Sparkles,
   TrendingUp,
   Unplug,
-  Wallet,
+  Wallet
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
