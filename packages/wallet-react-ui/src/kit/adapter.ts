@@ -84,12 +84,14 @@ export type KitAdapterDefinition<
   ) => AdapterConnectionSlice<KitWallet<NS>, Connection, unknown>
   /** Installed wallets the host can offer. Live; empty during server
    * rendering. */
-  useWallets: () => readonly KitWallet<NS>[]
+  useWallets: (ctx: AdapterContext) => readonly KitWallet<NS>[]
   /** Whether a WalletConnect door is configured for this namespace. */
-  useWalletConnect: () => boolean
+  useWalletConnect: (ctx: AdapterContext) => boolean
   /** Mount the silent restore after a reload. With `enabled` false, leave
-   * the slot alone; the hook stays mounted either way. */
-  useRestore: (enabled: boolean) => void
+   * the slot alone; the hook stays mounted either way. The context carries
+   * the store the slice lives in, so an adapter outside the kit can reach
+   * its own `restore` and `settleRestore`. */
+  useRestore: (ctx: AdapterContext, enabled: boolean) => void
   /** What the namespace adds to the shared core (`KitNamespaceMembersMap`),
    * for the current connection. */
   useMembers: (
@@ -215,9 +217,9 @@ export function useAdapter<
   const sliceStatus = useStore(store, (s) => slice(s).status)
   const connection = useStore(store, (s) => slice(s).connection)
   const restoreSettled = useStore(store, (s) => slice(s).restoreSettled)
-  const wallets = definition.useWallets()
-  const walletConnect = definition.useWalletConnect()
-  definition.useRestore(restore)
+  const wallets = definition.useWallets(ctx)
+  const walletConnect = definition.useWalletConnect(ctx)
+  definition.useRestore(ctx, restore)
   const members = definition.useMembers(ctx, connection)
   // Memoised so the identity is reference-stable across renders: hosts put
   // `walletInfo` in effect deps.

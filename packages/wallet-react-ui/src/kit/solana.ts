@@ -167,11 +167,13 @@ export const solanaDefinition: KitAdapterDefinition<
 > = {
   namespace: 'solana',
   slice: (state) => state.solana,
-  useWallets: useSolanaWallets,
+  // The Solana hooks reach the store through `useKitStore` themselves, as
+  // the sign-up units that share them do.
+  useWallets: () => useSolanaWallets(),
   // Answered without loading the SDK: a second WalletConnect core is worth
   // starting only when a pairing or a restore needs it.
   useWalletConnect: () => useSolanaWalletConnect(false).enabled,
-  useRestore: useSolanaAutoReconnect,
+  useRestore: (_ctx, enabled) => useSolanaAutoReconnect(enabled),
   useMembers: useSolanaMembers,
   walletInfo: solanaWalletInfo,
   connect: connectSolana,

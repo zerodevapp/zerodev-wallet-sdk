@@ -147,11 +147,37 @@ describe('store', () => {
       )
     })
 
-    it('refuses a plugin whose slice is not under its namespace', () => {
-      const wrongKey = { ...solanaAdapter(), createSlice: () => ({}) }
-      expect(() => createStore({ adapters: [wrongKey] })).toThrow(
-        "the solana adapter's createSlice did not produce a slice",
+    it('refuses a plugin whose slice is not exactly its namespace key', () => {
+      const none = { ...solanaAdapter(), createSlice: () => ({}) }
+      expect(() => createStore({ adapters: [none] })).toThrow(
+        "the solana adapter's createSlice must produce exactly one key, its namespace, but produced none",
       )
+      const extra = {
+        ...solanaAdapter(),
+        createSlice: () => ({ solana: {}, auth: { goToStep: null } }),
+      }
+      expect(() => createStore({ adapters: [extra] })).toThrow(
+        'but produced solana, auth',
+      )
+    })
+
+    it('refuses a namespace that is a core part of the store', () => {
+      const solana = solanaAdapter()
+      const auth = {
+        definition: { ...solana.definition, namespace: 'auth' as never },
+        createSlice: () => ({ auth: {} }),
+      }
+      expect(() => createStore({ adapters: [auth] })).toThrow(
+        'the auth namespace is a core part of the kit store',
+      )
+    })
+
+    it('keeps its own frozen copy of the registry', () => {
+      const list = [solanaAdapter()]
+      const store = createStore({ adapters: list })
+      list.pop()
+      expect(store.getState().adapters).toHaveLength(1)
+      expect(Object.isFrozen(store.getState().adapters)).toBe(true)
     })
   })
 

@@ -326,10 +326,12 @@ solana.switchChain('solana:devnet')           // app-side; signing calls follow 
   slice to the kit store and an adapter to the hook. Solana is registered by
   default; `adapters: []` gives an EVM-only kit, where `kit.solana` is
   `undefined` and `useZeroDevWalletKit({ namespace: 'solana' })` throws.
-  The Solana sign-up units need the Solana adapter registered. A new
-  namespace is a `KitAdapterPlugin` written to the `KitAdapterDefinition`
-  contract, with `KitWalletMap`, `KitNamespaceMembersMap` and
-  `KitAdapterSlices` augmented for its types; the test suite carries an
+  The Solana sign-up units need the Solana adapter registered; the default
+  page works without it. A new namespace is a `KitAdapterPlugin` built with
+  `createAdapterPlugin` from a `KitAdapterDefinition`, with the three maps
+  augmented for its types through the package module
+  (`declare module '@zerodev/wallet-react-ui' { interface KitWalletMap …
+  KitNamespaceMembersMap … KitAdapterSlices … }`); the test suite carries an
   example (`kit/exampleAdapter.test.tsx`).
 - `chain` is the app's cluster, the default for every signing call, and
   `switchChain` moves it within the declared `networks`, as AppKit's active

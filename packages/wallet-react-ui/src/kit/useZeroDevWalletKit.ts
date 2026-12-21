@@ -125,10 +125,14 @@ async function disconnectNamespaces(
   // still sees the EVM connection and skips the connector that the EVM
   // disconnect is about to revoke anyway. Each side runs to the end even
   // when another fails; the first failure is reported once all have run.
+  // Each call goes through a promise, so an adapter that throws rather
+  // than rejects still lets the next one run.
   const results: PromiseSettledResult<void>[] = []
   for (const plugin of adapters) {
     results.push(
-      ...(await Promise.allSettled([plugin.definition.disconnect(ctx)])),
+      ...(await Promise.allSettled([
+        Promise.resolve().then(() => plugin.definition.disconnect(ctx)),
+      ])),
     )
   }
   results.push(...(await Promise.allSettled([disconnectEvm(ctx, false)])))
