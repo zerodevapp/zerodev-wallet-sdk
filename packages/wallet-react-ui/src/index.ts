@@ -72,6 +72,7 @@ export type {
   KitNamespaceMembers,
   KitNamespaceMembersMap,
   KitWallet,
+  KitWalletMap,
   SolanaAdapterMembers,
   ZeroDevWalletKit,
   ZeroDevWalletKitOptions,
