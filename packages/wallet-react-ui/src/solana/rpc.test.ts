@@ -65,7 +65,14 @@ describe('solanaRpcRequest', () => {
       vi.fn(async () => new Response('', { status: 429 })),
     )
     await expect(solanaRpcRequest(URL, 'getBalance', ['x'])).rejects.toThrow(
-      'HTTP 429 (rate limited: set your own rpcUrl on the network)',
+      'HTTP 429: rate limited; set your own rpcUrl on the network',
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('', { status: 403 })),
+    )
+    await expect(solanaRpcRequest(URL, 'getBalance', ['x'])).rejects.toThrow(
+      'HTTP 403: this endpoint refuses app traffic',
     )
     vi.stubGlobal(
       'fetch',
@@ -99,6 +106,32 @@ describe('getSolBalance and formatSol', () => {
     expect(formatSol(0n)).toBe('0')
     expect(formatSol(1n)).toBe('0.000000001')
     expect(formatSol(123_456_789_012n)).toBe('123.456789012')
+    expect(formatSol(-1_500_000_000n)).toBe('-1.5')
+    expect(formatSol(-1n)).toBe('-0.000000001')
+    expect(formatSol(-2_000_000_000n)).toBe('-2')
+  })
+
+  it('wraps an unreadable or malformed body as SolanaRpcError', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => answer(null)),
+    )
+    await expect(solanaRpcRequest(URL, 'getSlot', [])).rejects.toThrow(
+      'getSlot: response is not a JSON-RPC envelope',
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const response = new Response('', { status: 200 })
+        response.text = async () => {
+          throw new TypeError('terminated')
+        }
+        return response
+      }),
+    )
+    await expect(solanaRpcRequest(URL, 'getSlot', [])).rejects.toThrow(
+      'getSlot: terminated',
+    )
   })
 
   it('keeps every digit of a balance past 2^53', async () => {

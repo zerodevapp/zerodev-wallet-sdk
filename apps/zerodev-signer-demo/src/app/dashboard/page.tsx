@@ -28,7 +28,8 @@ import {
   Sparkles,
   TrendingUp,
   Unplug,
-  Wallet
+  Wallet,
+  Coins,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -40,6 +41,7 @@ import { EarnTest } from "../components/earn/EarnTest";
 import { ExportWalletModal } from "../components/ExportWalletModal";
 import { SendTransactionTest } from "../components/SendTransactionTest";
 import { SigningTest } from "../components/SigningTest";
+import { SolanaNetworkTest } from "../components/SolanaNetworkTest";
 import { ThemeSwitches } from "../components/ThemeSwitches";
 import { WalletPill } from "../components/WalletPill";
 import { DEV_TOOLS_ENABLED, SOLANA_ENABLED } from "../lib/flags";
@@ -51,7 +53,7 @@ export const dynamic = 'force-dynamic';
 const DATA_API_BASE_URL = process.env.NEXT_PUBLIC_DATA_API_BASE_URL;
 const HISTORY_ENABLED = Boolean(DATA_API_BASE_URL);
 
-type ActiveTab = "signing" | "mint" | "send" | "earn";
+type ActiveTab = "signing" | "mint" | "send" | "earn" | "solana";
 type BatchAsset = "ETH" | "USDC";
 
 const tabs = [
@@ -59,6 +61,7 @@ const tabs = [
   { id: "signing" as const, name: "Sign Anything", icon: FileSignature },
   { id: "send" as const, name: "Batch Transactions", icon: Send },
   { id: "earn" as const, name: "Earn", icon: TrendingUp },
+  { id: "solana" as const, name: "Solana", icon: Coins },
 ];
 
 // Earn sends EIP-5792 batches through the embedded wallet's kernel. External
@@ -140,7 +143,13 @@ export default function DashboardPage() {
   // (chain, balances, the connector behind the Earn tab).
   const { address, status, chain, connector } = useAccount();
   const earnEnabled = connector?.id === ZERODEV_CONNECTOR_ID;
-  const visibleTabs = earnEnabled ? tabs : tabs.filter((tab) => tab.id !== "earn");
+  const visibleTabs = tabs.filter(
+    (tab) =>
+      (tab.id !== "earn" || earnEnabled) &&
+      // The Solana tab needs the kit's Solana adapter, which the demo
+      // registers only behind the flag.
+      (tab.id !== "solana" || SOLANA_ENABLED),
+  );
   const publicClient = usePublicClient({ chainId: chain?.id });
   // History shows one environment at a time: the selected chain's, across
   // every configured chain of that environment the Data API covers.
@@ -764,15 +773,25 @@ export default function DashboardPage() {
           {/* Without an EVM account only the signing demo applies; the EVM
               button inside it stays disabled until one is added. */}
           {!evmReady && (
-            <div className="rounded-lg border border-[var(--border-warm)] bg-white p-4 sm:p-5 lg:p-6">
-              <SigningTest />
+            <div className="space-y-6">
+              <div className="rounded-lg border border-[var(--border-warm)] bg-white p-4 sm:p-5 lg:p-6">
+                <SigningTest />
+              </div>
+              {SOLANA_ENABLED && (
+                <div className="rounded-lg border border-[var(--border-warm)] bg-white p-4 sm:p-5 lg:p-6">
+                  <SolanaNetworkTest />
+                </div>
+              )}
             </div>
           )}
           {/* Tabs */}
           {evmReady && (
           <div className="overflow-hidden rounded-lg border border-[var(--border-warm)] bg-white">
             <div className="border-b border-[var(--border-warm)] bg-[var(--surface-warm)]">
-              <nav className={cn("grid", earnEnabled ? "grid-cols-4" : "grid-cols-3")}>
+              <nav
+                className="grid"
+                style={{ gridTemplateColumns: `repeat(${visibleTabs.length}, minmax(0, 1fr))` }}
+              >
                 {visibleTabs.map((tab) => {
                   const Icon = tab.icon;
                   const isActive = activeTab === tab.id;
@@ -816,6 +835,7 @@ export default function DashboardPage() {
                 />
               )}
               {activeTab === "earn" && earnEnabled && <EarnTest />}
+              {activeTab === "solana" && SOLANA_ENABLED && <SolanaNetworkTest />}
               </div>
             </div>
           </div>
