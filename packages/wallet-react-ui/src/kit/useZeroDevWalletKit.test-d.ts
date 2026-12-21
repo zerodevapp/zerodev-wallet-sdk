@@ -50,6 +50,7 @@ describe('useZeroDevWalletKit overloads', () => {
     expectTypeOf(solana.features).toEqualTypeOf<SolanaSigning['features']>()
     expectTypeOf(solana.chain).toEqualTypeOf<SolanaChain>()
     expectTypeOf(solana.networks).toEqualTypeOf<readonly SolanaNetwork[]>()
+    expectTypeOf(solana.network).toEqualTypeOf<SolanaNetwork>()
     expectTypeOf(solana.switchChain).parameter(0).toEqualTypeOf<SolanaChain>()
     expectTypeOf(useZeroDevWalletKit().solana).toMatchTypeOf<SolanaSigning>()
 

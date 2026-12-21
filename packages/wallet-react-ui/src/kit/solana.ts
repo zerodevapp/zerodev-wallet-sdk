@@ -18,6 +18,7 @@ import { useSolanaWalletConnect } from '../solana/hooks/useSolanaWalletConnect.j
 import { useSolanaWallets } from '../solana/hooks/useSolanaWallets.js'
 import {
   resolveSolanaNetworks,
+  type SolanaNetwork,
   type SolanaNetworksConfig,
 } from '../solana/networks.js'
 import { buildSolanaSigning } from '../solana/signing.js'
@@ -154,10 +155,19 @@ function useSolanaMembers(
     () => buildSolanaSigning(connection, chain),
     [connection, chain],
   )
-  return useMemo(
-    () => ({ chain, networks, switchChain, connection, ...signing }),
-    [chain, networks, switchChain, connection, signing],
-  )
+  return useMemo(() => {
+    // The store refuses a chain outside the declared networks, so this
+    // always finds one.
+    const network = networks.find((n) => n.chain === chain) as SolanaNetwork
+    return {
+      chain,
+      network,
+      networks,
+      switchChain,
+      connection,
+      ...signing,
+    }
+  }, [chain, networks, switchChain, connection, signing])
 }
 
 /** The Solana namespace's definition; `solanaAdapter()` registers it. */
