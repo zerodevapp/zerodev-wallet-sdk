@@ -21,6 +21,20 @@ export class SolanaRpcError extends Error {
 
 let nextId = 1
 
+/** What an HTTP status short of an answer means for a public endpoint. */
+function httpRefusal(status: number): string {
+  switch (status) {
+    case 403:
+      return 'HTTP 403: this endpoint refuses app traffic; set your own rpcUrl on the network'
+    case 410:
+      return 'HTTP 410: this endpoint no longer serves the method'
+    case 429:
+      return 'HTTP 429: rate limited; set your own rpcUrl on the network'
+    default:
+      return `HTTP ${status}`
+  }
+}
+
 /**
  * Reads go at `confirmed`: a transfer shows once the cluster has voted on
  * it, seconds before `finalized`, which is what wallets show too. The
@@ -57,29 +71,49 @@ async function solanaRpcCall<T>(
     )
   }
   if (!response.ok) {
+    throw new SolanaRpcError(method, httpRefusal(response.status))
+  }
+  let text: string
+  try {
+    text = await response.text()
+  } catch (error) {
     throw new SolanaRpcError(
       method,
-      `HTTP ${response.status}${response.status === 429 ? ' (rate limited: set your own rpcUrl on the network)' : ''}`,
+      error instanceof Error ? error.message : 'response body unreadable',
     )
   }
-  const text = await response.text()
-  let body: RpcEnvelope<T>
+  let body: unknown
   try {
-    body = JSON.parse(text) as RpcEnvelope<T>
+    body = JSON.parse(text)
   } catch {
     throw new SolanaRpcError(method, 'response is not JSON')
   }
-  if (body.error) {
+  if (typeof body !== 'object' || body === null) {
+    throw new SolanaRpcError(method, 'response is not a JSON-RPC envelope')
+  }
+  if (isEnvelope<T>(body) && body.error) {
     throw new SolanaRpcError(
       method,
       body.error.message ?? 'error',
       body.error.code,
     )
   }
-  return { body, text }
+  return { body: body as RpcEnvelope<T>, text }
 }
 
-/** One JSON-RPC request to `url`; resolves to the result. */
+function isEnvelope<T>(body: object): body is RpcEnvelope<T> {
+  return 'result' in body || 'error' in body
+}
+
+/**
+ * One JSON-RPC request to `url`; resolves to the result, as `JSON.parse`
+ * reads it. A `u64` the node sends as a JSON number (lamport totals from
+ * `getSupply`, say) is rounded past 2^53 by that parse; the kit's own
+ * readers avoid it (`getSolBalance` reads the digits off the text, token
+ * amounts arrive as strings), and a host that needs exact large integers
+ * from other methods should use a client built for it, such as
+ * `@solana/kit`, on the same `url`.
+ */
 export async function solanaRpcRequest<T>(
   url: string,
   method: string,
@@ -114,14 +148,18 @@ export async function getSolBalance(
   return BigInt(body.result.value)
 }
 
-/** Lamports as a decimal SOL string, exact (no float). */
+/** Lamports as a decimal SOL string, exact (no float); a negative amount,
+ * as a transfer delta, keeps its sign in front. */
 export function formatSol(lamports: bigint): string {
-  const whole = lamports / 1_000_000_000n
-  const fraction = (lamports % 1_000_000_000n)
+  const negative = lamports < 0n
+  const magnitude = negative ? -lamports : lamports
+  const whole = magnitude / 1_000_000_000n
+  const fraction = (magnitude % 1_000_000_000n)
     .toString()
     .padStart(9, '0')
     .replace(/0+$/, '')
-  return fraction ? `${whole}.${fraction}` : whole.toString()
+  const sign = negative ? '-' : ''
+  return fraction ? `${sign}${whole}.${fraction}` : `${sign}${whole}`
 }
 
 export const TOKEN_PROGRAM_ID = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'

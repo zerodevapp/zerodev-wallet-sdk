@@ -334,10 +334,12 @@ solana.switchChain('solana:devnet')           // app-side; signing calls follow 
   KitNamespaceMembersMap … KitAdapterSlices … }`); the test suite carries an
   example (`kit/exampleAdapter.test.tsx`).
 - Reads go over the current network's `rpcUrl`, which the presets fill
-  with the cluster's public endpoint (`api.<cluster>.solana.com`). That
-  endpoint rate-limits hard: fine for development, set your own for
-  production (`solanaAdapter({ networks: [{ ...solanaMainnet, rpcUrl }] })`),
-  the way `transports` do for EVM. `useSolanaBalance()` and
+  with a public endpoint that answers browsers: PublicNode for mainnet
+  (the Foundation's `api.mainnet-beta.solana.com` refuses app traffic) and
+  the Foundation's devnet and testnet endpoints. They rate-limit: fine for
+  development, set your own for production
+  (`solanaAdapter({ networks: [{ ...solanaMainnet, rpcUrl }] })`), the way
+  `transports` do for EVM. `useSolanaBalance()` and
   `useSolanaTokenBalances()` read the connected account's SOL and token
   balances (or any `address`) through TanStack Query, keyed on the endpoint
   so a `switchChain` refetches; polling is off by default. `useSolanaRpc()`

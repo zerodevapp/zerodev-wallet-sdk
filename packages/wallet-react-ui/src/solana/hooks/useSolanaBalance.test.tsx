@@ -54,7 +54,7 @@ describe('useSolanaRpc', () => {
   it('gives the current network and its endpoint, and follows a switch', () => {
     const { result } = renderHook(() => useSolanaRpc())
     expect(result.current?.network).toBe(solanaMainnet)
-    expect(result.current?.url).toBe('https://api.mainnet-beta.solana.com')
+    expect(result.current?.url).toBe('https://solana-rpc.publicnode.com')
     act(() => store.getState().solana.switchChain('solana:devnet'))
     expect(result.current?.url).toBe('https://api.devnet.solana.com')
   })
@@ -74,7 +74,7 @@ describe('useSolanaRpc', () => {
     const fetch = rpcAnswering(42)
     const { result } = renderHook(() => useSolanaRpc())
     await expect(result.current?.request('getSlot')).resolves.toBe(42)
-    expect(fetch.mock.calls[0]?.[0]).toBe('https://api.mainnet-beta.solana.com')
+    expect(fetch.mock.calls[0]?.[0]).toBe('https://solana-rpc.publicnode.com')
   })
 })
 

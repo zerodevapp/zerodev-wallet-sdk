@@ -1,7 +1,7 @@
 'use client'
 
 import { type WalletMode } from '@zerodev/wallet-react'
-import { zeroDevWallet, zeroDevWalletConnect } from '@zerodev/wallet-react-ui'
+import { solanaAdapter, solanaDevnet, solanaMainnet, zeroDevWallet, zeroDevWalletConnect } from "@zerodev/wallet-react-ui";
 import { createConfig, http } from 'wagmi'
 import { arbitrum, arbitrumSepolia, base, sepolia } from 'wagmi/chains'
 
@@ -43,6 +43,15 @@ export const config = createConfig({
         organizationId: process.env.NEXT_PUBLIC_ORG_ID,
       }),
       ...(mode && { mode }),
+      // The demo runs on testnets, so Solana starts on devnet (airdrops,
+      // free SOL); mainnet stays declared so the network switch has a
+      // second option and WalletConnect proposes both.
+      adapters: [
+        solanaAdapter({
+          networks: [solanaDevnet, solanaMainnet],
+          defaultChain: "solana:devnet",
+        }),
+      ],
     }),
     ...(wcProjectId
       ? [zeroDevWalletConnect({ projectId: wcProjectId, solana: true })]

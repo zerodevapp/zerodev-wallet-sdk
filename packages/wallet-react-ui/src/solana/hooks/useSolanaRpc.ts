@@ -10,7 +10,10 @@ export type SolanaRpc = {
   network: SolanaNetwork
   /** The endpoint requests go to: the network's `rpcUrl`. */
   url: string
-  /** One JSON-RPC request to it; rejects with `SolanaRpcError`. */
+  /** One JSON-RPC request to it; rejects with `SolanaRpcError`. The
+   * result is what `JSON.parse` reads, so a `u64` the node sends as a
+   * number is rounded past 2^53; for exact large integers use a full
+   * client on `url`. */
   request: <T>(method: string, params?: readonly unknown[]) => Promise<T>
 }
 
