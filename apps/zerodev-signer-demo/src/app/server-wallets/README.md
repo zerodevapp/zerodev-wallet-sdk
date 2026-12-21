@@ -115,11 +115,12 @@ QStash is a hosted queue. The demo uses it to hold a send for a delay and to rep
 | `scheduleViaAgent.ts` | Browser call that signs and schedules a send |
 | `schedule/route.ts` | Checks the account's signature, then publishes one message per repetition, each with a longer delay |
 | `receive/route.ts` | QStash posts here when a delay ends. Verifies the `upstash-signature` header, then calls the same `executeCalls` as the instant path |
-| `jobs/route.ts` | The jobs table: QStash's delivery state plus the transaction hash |
+| `jobs/route.ts` | The jobs list: QStash's delivery state plus the transaction hash |
+| `ScheduledJobs.tsx` | Draws that list in the form, one card per job, with its state, time, chain and transaction link |
 | `cancel/route.ts`, `run-now/route.ts` | The two buttons on a waiting job |
 
 Nothing in `backend/` or `agent.ts` imports from `qstash/`. To drop scheduling, delete this folder
-and the Frequency, Repetitions and jobs table parts of `SendTransactionTest.tsx`.
+and the Frequency, Repetitions and `ScheduledJobs` parts of `SendTransactionTest.tsx`.
 
 ## Environment
 
@@ -130,7 +131,7 @@ Set these in `apps/zerodev-signer-demo/.env.local`. None of them reaches the bro
 | `AGENT_PRIVATE_KEY` | yes | Agent key on the wallet set. Needs the `read` role for the address lookup and `sign` to send |
 | `SERVER_WALLET_ORG_ID` | yes | The wallet set's sub-organization id |
 | `SERVER_WALLET_ADDRESS` | no | Pins the signer address. Default is the set's first address |
-| `SERVER_WALLET_PROJECT_ID` | no | Default is `NEXT_PUBLIC_ZERODEV_PROJECT_ID` |
+| `SERVER_WALLET_PROJECT_ID` | no | Project for the KMS calls. Default is `NEXT_PUBLIC_ZERODEV_PROJECT_ID`. The bundler and paymaster calls always use `NEXT_PUBLIC_ZERODEV_PROJECT_ID` |
 | `SERVER_WALLET_PROXY_BASE_URL` | no | KMS URL. Default is `NEXT_PUBLIC_KMS_PROXY_BASE_URL`, then production |
 | `SERVER_WALLET_AA_HOST` | no | Bundler and paymaster host. Default is `NEXT_PUBLIC_ZERODEV_AA_HOST`, then `https://rpc.zerodev.app` |
 | `SERVER_WALLET_ORIGIN` | no | Sent as the `Origin` header on the server's KMS, bundler and paymaster calls. Must be on the project's allowlist. Default is `NEXT_PUBLIC_APP_URL` |
@@ -160,11 +161,11 @@ Delays need one more step, because QStash calls back over the internet and canno
 - **Testnets only.** `demoChains.ts` refuses every other chain on both sides.
 - **One process.** The send queue and the delivery outcomes live in process memory. On a host that
   runs several instances, such as Vercel, two sends for one account can still collide, and the jobs
-  table can show a delivered job without its transaction hash.
+  list can show a delivered job without its transaction hash.
 - **Any wallet may use the backend.** `execute` and `schedule` check that a request comes from the
   account in its approval. They do not check which accounts may use the demo, so anyone who signs in
   can spend the project's sponsored gas and QStash messages on their own account.
-- **Open job routes.** `jobs`, `cancel` and `run-now` have no check. The jobs table shows every
+- **Open job routes.** `jobs`, `cancel` and `run-now` have no check. The jobs list shows every
   visitor's jobs, and anyone can cancel a waiting job or run it early.
 - **Receive URL must match.** `receive` verifies the QStash signature against
   `QSTASH_RECEIVE_URL`. If QStash calls a different domain than the one configured, the check

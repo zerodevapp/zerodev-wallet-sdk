@@ -15,11 +15,14 @@ export function publicClient(chainId: number) {
 
 /**
  * ZeroDev bundler and paymaster for the project on the given chain; same shape
- * wallet-react uses. The host must match the environment the project lives in:
- * a staging-dashboard project is unknown to the production host.
+ * wallet-react uses. The project is the embedded wallet's, so its gas
+ * sponsorship covers the account whether the browser or this backend sends.
+ * SERVER_WALLET_PROJECT_ID picks the KMS project only. The host must match the
+ * environment the project lives in: a staging-dashboard project is unknown to
+ * the production host.
  */
 export function aaUrl(chainId: number) {
-  const projectId = process.env.SERVER_WALLET_PROJECT_ID || requiredEnv("NEXT_PUBLIC_ZERODEV_PROJECT_ID");
+  const projectId = requiredEnv("NEXT_PUBLIC_ZERODEV_PROJECT_ID");
   const host = (process.env.SERVER_WALLET_AA_HOST || process.env.NEXT_PUBLIC_ZERODEV_AA_HOST || "https://rpc.zerodev.app").replace(/\/+$/, "");
   return `${host}/api/v3/${projectId}/chain/${chainId}?provider=ULTRA_RELAY`;
 }

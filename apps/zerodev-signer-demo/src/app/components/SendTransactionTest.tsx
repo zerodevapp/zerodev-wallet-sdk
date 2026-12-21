@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Send, Sparkles, AlertCircle, Loader2, Check, ExternalLink, RefreshCw, Plus, Trash2, Play, X } from "lucide-react";
+import { Send, Sparkles, AlertCircle, Loader2, Check, ExternalLink, RefreshCw, Plus, Trash2 } from "lucide-react";
 import { CallPolicyVersion, ParamCondition, toCallPolicy } from "@zerodev/permissions/policies";
 import type { BatchJob } from "../server-wallets/qstash/jobs/route";
 import type { Policy } from "@zerodev/permissions";
 import { type AgentCall, fetchSigner, grantPermission, sendViaAgent, type Sent } from "../server-wallets/agent";
+import { ScheduledJobs } from "../server-wallets/qstash/ScheduledJobs";
 import { scheduleViaAgent, type ScheduledRun } from "../server-wallets/qstash/scheduleViaAgent";
 import { demoChain } from "../server-wallets/demoChains";
 import { readJson } from "../server-wallets/readJson";
@@ -1147,103 +1148,15 @@ export function SendTransactionTest({
       )}
 
       {viaAgent && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-gray-900">Scheduled via server wallet</h3>
-            <button
-              type="button"
-              onClick={() => void refreshJobs()}
-              disabled={jobsBusy}
-              className="p-1 text-gray-400 transition-colors hover:text-gray-700 disabled:opacity-50 cursor-pointer"
-              title="Refresh"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </button>
-          </div>
-          {jobsError && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{jobsError}</p>}
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-gray-500">
-                <tr>
-                  <th className="py-1">What</th>
-                  <th>Scheduled for</th>
-                  <th>State</th>
-                  <th>Result</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {jobs.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="py-4 text-gray-500">
-                      Nothing scheduled yet.
-                    </td>
-                  </tr>
-                )}
-                {jobs.map((job) => {
-                  const pending = job.state === "CREATED" || job.state === "RETRY";
-                  const wait = job.scheduledFor ? Math.max(0, Math.round((job.scheduledFor - jobsNow) / 1000)) : 0;
-                  const jobExplorer = demoChain(job.chainId)?.chain.blockExplorers?.default.url;
-                  return (
-                    <tr key={job.messageId} className="border-t align-top">
-                      <td className="py-1.5 pr-2">{job.summary || job.messageId.slice(0, 8)}</td>
-                      <td className="pr-2 whitespace-nowrap">
-                        {formatTime(job.scheduledFor)}{" "}
-                        {pending && <span className="text-gray-500">{wait > 0 ? `in ${wait}s` : "due"}</span>}
-                      </td>
-                      <td className="pr-2">
-                        <span className={job.state === "DELIVERED" ? "text-green-700" : pending ? "text-amber-700" : "text-gray-700"}>
-                          {job.state}
-                        </span>
-                      </td>
-                      <td className="pr-2">
-                        {job.sent ? (
-                          <a
-                            href={`${jobExplorer}/tx/${job.sent.txHash}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={cn("inline-flex items-center gap-1 underline-offset-2 hover:underline", job.sent.success ? "text-gray-800" : "text-red-700")}
-                          >
-                            {job.sent.success ? "sent" : "reverted"} {job.sent.txHash.slice(0, 10)}…
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        ) : job.error ? (
-                          <span className="text-red-700 break-words">{job.error}</span>
-                        ) : job.state === "DELIVERED" ? (
-                          <span className="text-gray-500" title="The backend has restarted since; the dev terminal has the hash">delivered, hash not kept</span>
-                        ) : null}
-                      </td>
-                      <td className="whitespace-nowrap text-right">
-                        {pending && (
-                          <>
-                            <button
-                              type="button"
-                              title="Run now"
-                              disabled={jobsBusy}
-                              onClick={() => void jobAction("/server-wallets/qstash/run-now", job.messageId)}
-                              className="mr-2 text-gray-600 hover:text-black disabled:opacity-50 cursor-pointer"
-                            >
-                              <Play className="inline h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              title="Cancel"
-                              disabled={jobsBusy}
-                              onClick={() => void jobAction("/server-wallets/qstash/cancel", job.messageId)}
-                              className="text-gray-600 hover:text-red-700 disabled:opacity-50 cursor-pointer"
-                            >
-                              <X className="inline h-4 w-4" />
-                            </button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <ScheduledJobs
+          jobs={jobs}
+          now={jobsNow}
+          busy={jobsBusy}
+          error={jobsError}
+          onRefresh={() => void refreshJobs()}
+          onRunNow={(messageId) => void jobAction("/server-wallets/qstash/run-now", messageId)}
+          onCancel={(messageId) => void jobAction("/server-wallets/qstash/cancel", messageId)}
+        />
       )}
     </div>
   );
