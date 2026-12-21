@@ -1,13 +1,13 @@
 /**
- * The Solana adapter: the kit's own slot (`solanaStoreSlice`) underneath.
- * Coupled to the EVM adapter on purpose (see `shared.ts`): connecting must
- * keep wagmi from adopting the same wallet's EVM side, and disconnecting
- * ends that side when nothing else is connected through it.
+ * The Solana adapter: the kit's own slot (`solanaStoreSlice`) underneath,
+ * written to the chain adapter contract (`adapter.ts`). Coupled to the EVM
+ * adapter on purpose (see `shared.ts`): connecting must keep wagmi from
+ * adopting the same wallet's EVM side, and disconnecting ends that side when
+ * nothing else is connected through it.
  */
 import { connect as wagmiConnect } from '@wagmi/core'
 import { useMemo } from 'react'
 import { useStore } from 'zustand'
-import { useWalletInfo } from '../auth/hooks/useWalletInfo.js'
 import { AuthFlowDismissedError } from '../auth/utils/isCancellationError.js'
 import {
   revokeDormantEvmSide,
@@ -17,13 +17,19 @@ import { useSolanaAutoReconnect } from '../solana/hooks/useSolanaAutoReconnect.j
 import { useSolanaWalletConnect } from '../solana/hooks/useSolanaWalletConnect.js'
 import { useSolanaWallets } from '../solana/hooks/useSolanaWallets.js'
 import { buildSolanaSigning } from '../solana/signing.js'
-import type { SolanaStandardWallet } from '../solana/types.js'
+import type { SolanaConnection, SolanaStandardWallet } from '../solana/types.js'
+import { solanaWalletInfo } from '../solana/walletInfo.js'
+import { type KitAdapterDefinition, useAdapter } from './adapter.js'
 import {
   type AdapterContext,
   endCompletedAuthFlow,
   kitConnectorOf,
 } from './shared.js'
-import type { KitAccountStatus, KitAdapter, KitConnectParams } from './types.js'
+import type {
+  KitAdapter,
+  KitConnectParams,
+  SolanaAdapterMembers,
+} from './types.js'
 
 /**
  * Open the kit's sign-up flow and wait for it to connect a Solana wallet.
@@ -123,75 +129,47 @@ export async function disconnectSolana({
 }
 
 /**
- * The Solana side as the host reads it. Runs on every render of the kit
- * hook. With `restore`, mounts the silent reconnect after a reload and
- * reports the window before it has tried as `reconnecting`.
+ * What the Solana adapter adds to the shared core: the app's network and
+ * the signing members, bound to the connection and the chain alone, so the
+ * methods keep their identity across status, wallet-list and wallet-info
+ * changes, and a host can hang an effect or a callback off them.
  */
-export function useSolanaAdapter(
-  ctx: AdapterContext,
-  { restore }: { restore: boolean },
-): KitAdapter<'solana'> {
-  const { store, config } = ctx
-  const sliceStatus = useStore(store, (s) => s.solana.status)
-  const connection = useStore(store, (s) => s.solana.connection)
+function useSolanaMembers(
+  { store }: AdapterContext,
+  connection: SolanaConnection | null,
+): SolanaAdapterMembers {
   const chain = useStore(store, (s) => s.solana.chain)
   const networks = useStore(store, (s) => s.solana.networks)
   const switchChain = useStore(store, (s) => s.solana.switchChain)
-  const restoreSettled = useStore(store, (s) => s.solana.restoreSettled)
-  const wallets = useSolanaWallets()
-  const { walletInfo } = useWalletInfo('solana')
-  const { enabled: walletConnect } = useSolanaWalletConnect(false)
-  useSolanaAutoReconnect(restore)
-
-  // Until the auto-reconnect has run once, the slot reads `disconnected`
-  // whether or not a session is saved (the wallet may still be registering,
-  // the WalletConnect provider loading). Report that window as reconnecting
-  // without looking at storage: the server cannot read it, and a check here
-  // would make the first client render disagree with the server's. The
-  // effect settles it on its first run, so with nothing saved the window is
-  // one render, the same as wagmi's `reconnecting` under `ssr: true`.
-  const restorePending =
-    restore && !restoreSettled && sliceStatus === 'disconnected'
-  const status: KitAccountStatus = restorePending ? 'reconnecting' : sliceStatus
-
-  // Bound to the connection and the app's chain alone, so the methods keep
-  // their identity across status, wallet-list and wallet-info changes, and
-  // a host can hang an effect or a callback off them.
   const signing = useMemo(
     () => buildSolanaSigning(connection, chain),
     [connection, chain],
   )
-
   return useMemo(
-    () => ({
-      namespace: 'solana',
-      status,
-      isConnected: status === 'connected' && connection !== null,
-      isReconnecting: status === 'reconnecting',
-      address: connection?.address,
-      walletInfo,
-      wallets,
-      walletConnect,
-      connect: (params) => connectSolana({ store, config }, params),
-      disconnect: () => disconnectSolana({ store, config }),
-      chain,
-      networks,
-      switchChain,
-      connection,
-      ...signing,
-    }),
-    [
-      status,
-      connection,
-      walletInfo,
-      wallets,
-      walletConnect,
-      store,
-      config,
-      signing,
-      chain,
-      networks,
-      switchChain,
-    ],
+    () => ({ chain, networks, switchChain, connection, ...signing }),
+    [chain, networks, switchChain, connection, signing],
   )
+}
+
+/** The Solana namespace, as the kit composes it. */
+export const solanaAdapter: KitAdapterDefinition<'solana', SolanaConnection> = {
+  namespace: 'solana',
+  slice: (state) => state.solana,
+  useWallets: useSolanaWallets,
+  // Answered without loading the SDK: a second WalletConnect core is worth
+  // starting only when a pairing or a restore needs it.
+  useWalletConnect: () => useSolanaWalletConnect(false).enabled,
+  useRestore: useSolanaAutoReconnect,
+  useMembers: useSolanaMembers,
+  walletInfo: solanaWalletInfo,
+  connect: connectSolana,
+  disconnect: disconnectSolana,
+}
+
+/** The Solana side as the host reads it; see `useAdapter`. */
+export function useSolanaAdapter(
+  ctx: AdapterContext,
+  options: { restore: boolean },
+): KitAdapter<'solana'> {
+  return useAdapter(solanaAdapter, ctx, options)
 }
