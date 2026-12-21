@@ -1,11 +1,11 @@
 import { isSolanaChain, type SolanaChain } from '@solana/wallet-standard-chains'
 import type { WalletAccount } from '@wallet-standard/base'
 import type { StateCreator } from 'zustand'
+import type { AdapterConnectionSlice } from '../kit/adapter'
 import type { ResolvedSolanaNetworks, SolanaNetwork } from './networks'
 import type {
   SolanaConnection,
   SolanaConnectionSource,
-  SolanaConnectionStatus,
   SolanaStandardWallet,
 } from './types'
 
@@ -128,8 +128,18 @@ export type SolanaRestoreOutcome =
   | 'attempted'
   | 'already-connected'
 
+/**
+ * The Solana slice: the adapter contract's connection slice over Wallet
+ * Standard wallets (installed ones from the registry, plus the WalletConnect
+ * wallet when a session survived the reload), plus the state behind the
+ * Solana adapter's own members (`networks`, `chain`, `switchChain`).
+ */
 export interface SolanaStoreSlice {
-  solana: {
+  solana: AdapterConnectionSlice<
+    SolanaStandardWallet,
+    SolanaConnection,
+    SolanaRestoreOutcome
+  > & {
     /** The clusters the host declared (`zeroDevWallet({ solana })`). */
     networks: readonly SolanaNetwork[]
     /** The cluster the app is on: what signing calls target by default.
@@ -138,47 +148,6 @@ export interface SolanaStoreSlice {
     chain: SolanaChain
     /** Make `chain` current. Throws for a chain the host did not declare. */
     switchChain: (chain: SolanaChain) => void
-    status: SolanaConnectionStatus
-    /** The connected wallet, or null. One Solana wallet at a time,
-     * independent of the EVM (wagmi) connection. */
-    connection: SolanaConnection | null
-    /**
-     * True once a restore attempt has run to an end this page load, in any
-     * outcome: connected, refused, nothing stored, wallet absent, or the
-     * WalletConnect provider failed to load. Until then a saved session may
-     * still come back, and `useZeroDevWalletKit` reports it as reconnecting.
-     */
-    restoreSettled: boolean
-    /** Mark the restore as over without an attempt (the saved wallet cannot
-     * be reached, for example its WalletConnect door is not configured). */
-    settleRestore: () => void
-    /**
-     * Connect a Wallet Standard wallet. Prompts the wallet unless `silent`
-     * is set, in which case the wallet returns only already-authorised
-     * accounts (used to restore after a reload). Replaces any existing
-     * Solana connection. An aborted `signal` ends the attempt at once with
-     * a rejection (`AbortError`), without waiting for the wallet: the
-     * status settles, and the answer the wallet gives later is treated as
-     * stale, so the session it made is ended and nothing is committed or
-     * stored.
-     */
-    connect: (
-      wallet: SolanaStandardWallet,
-      options?: { silent?: boolean; signal?: AbortSignal },
-    ) => Promise<SolanaConnection>
-    disconnect: () => Promise<void>
-    /**
-     * Silently reconnect the wallet used last time, if it is among `wallets`
-     * (installed Wallet Standard wallets, plus the WalletConnect wallet when
-     * a session survived the reload). No-op when nothing was stored, the
-     * wallet is absent, or already connected. Errors are swallowed: a failed
-     * restore is just "not connected". Settles the restore itself except
-     * when the saved wallet is absent, which the caller settles after giving
-     * it time to announce.
-     */
-    restore: (
-      wallets: readonly SolanaStandardWallet[],
-    ) => Promise<SolanaRestoreOutcome>
   }
 }
 

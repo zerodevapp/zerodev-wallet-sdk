@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAccount, useConfig } from 'wagmi'
 import { createStore, useStore } from 'zustand'
 import { getStore } from '../../shared/utils/store'
+import { solanaWalletInfo } from '../../solana/walletInfo'
 import {
   matchesWallet,
   WALLET_GUIDE,
@@ -168,17 +169,11 @@ function useSolanaWalletInfo(): WalletInfo | undefined {
     store ?? NO_STORE,
     (s) => s.solana?.connection ?? null,
   )
-  return useMemo((): WalletInfo | undefined => {
-    if (!connection) return undefined
-    return {
-      name: connection.wallet.name,
-      icon: connection.wallet.icon,
-      source:
-        connection.source === 'walletconnect'
-          ? 'walletconnect'
-          : 'wallet-standard',
-    }
-  }, [connection])
+  return useMemo(
+    (): WalletInfo | undefined =>
+      connection ? solanaWalletInfo(connection) : undefined,
+    [connection],
+  )
 }
 
 // Stand-in store for setups without the kit connector: `useStore` needs a
