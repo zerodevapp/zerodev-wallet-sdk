@@ -35,6 +35,16 @@ export function caip2ToSolanaChain(caip2: string): SolanaChain | undefined {
   return CAIP2_TO_CHAIN[caip2]
 }
 
+/** The CAIP-2 ids WalletConnect knows a Wallet Standard chain by, current
+ * first, deprecated after; empty for a cluster WalletConnect has no id for
+ * (localnet). The one table above answers both directions, so a proposal
+ * and the parsing of its accounts can never disagree. */
+export function solanaChainToCaip2s(chain: SolanaChain): readonly string[] {
+  return Object.entries(CAIP2_TO_CHAIN)
+    .filter(([, c]) => c === chain)
+    .map(([caip2]) => caip2)
+}
+
 /** What a session proposal asks for when the host declared no networks:
  * mainnet and devnet under both the current and the deprecated ids, so
  * either kind of wallet can approve. A declared network list replaces it
