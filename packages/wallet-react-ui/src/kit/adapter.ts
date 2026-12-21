@@ -9,12 +9,15 @@
  *
  * Solana is the first adapter written to it (`kit/solana.ts`); EVM stays
  * wagmi-native, because its state lives in wagmi's store, not the kit's.
- * The per-namespace types hang off two maps that a later adapter extends by
- * module augmentation: `KitWallet` for what it connects, and
- * `KitNamespaceMembersMap` for what it adds beyond the shared core. The
- * contract carries only what the kit reads today; what the sign-up sheet
- * will need from an adapter (its cancellation test, its rows) joins when
- * the sheet is generalised.
+ * The per-namespace types hang off two interfaces, `KitWalletMap` for what
+ * a namespace connects and `KitNamespaceMembersMap` for what it adds beyond
+ * the shared core. Both take module augmentation, but `KitNamespace` is
+ * still the closed union `'eip155' | 'solana'`, so a third namespace is not
+ * yet possible from outside the kit: that, with registration, is the next
+ * step (composing the kit from registered adapters). The contract carries
+ * only what the kit reads today; what the sign-up sheet will need from an
+ * adapter (its cancellation test, its rows) joins when the sheet is
+ * generalised.
  */
 import { useMemo } from 'react'
 import { useStore } from 'zustand'
