@@ -32,7 +32,6 @@ export const POST = withJsonErrors(async (request: Request) => {
 
   try {
     const sent = await executeCalls(parseExecuteRequest(message));
-    recordOutcome(messageId, { sent });
     return NextResponse.json(sent);
   } catch (error) {
     recordOutcome(messageId, { error: error instanceof Error ? error.message : String(error) });

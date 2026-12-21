@@ -115,8 +115,8 @@ QStash is a hosted queue. The demo uses it to hold a send for a delay and to rep
 | `scheduleViaAgent.ts` | Browser call that signs and schedules a send |
 | `schedule/route.ts` | Checks the account's signature, then publishes one message per repetition, each with a longer delay |
 | `receive/route.ts` | QStash posts here when a delay ends. Verifies the `upstash-signature` header, then calls the same `executeCalls` as the instant path |
-| `jobs/route.ts` | The jobs list: QStash's delivery state plus the transaction hash |
-| `ScheduledJobs.tsx` | Draws that list in the form, one card per job, with its state, time, chain and transaction link |
+| `jobs/route.ts` | The jobs list: QStash's delivery state |
+| `ScheduledJobs.tsx` | Draws that list in the form, one card per job, with its state, time and chain |
 | `cancel/route.ts`, `run-now/route.ts` | The two buttons on a waiting job |
 
 Nothing in `backend/` or `agent.ts` imports from `qstash/`. To drop scheduling, delete this folder
@@ -159,9 +159,9 @@ Delays need one more step, because QStash calls back over the internet and canno
 ## Limits of the demo
 
 - **Testnets only.** `demoChains.ts` refuses every other chain on both sides.
-- **One process.** The send queue and the delivery outcomes live in process memory. On a host that
+- **One process.** The send queue and the failure reasons live in process memory. On a host that
   runs several instances, such as Vercel, two sends for one account can still collide, and the jobs
-  list can show a delivered job without its transaction hash.
+  list can show a failed job without its reason.
 - **Any wallet may use the backend.** `execute` and `schedule` check that a request comes from the
   account in its approval. They do not check which accounts may use the demo, so anyone who signs in
   can spend the project's sponsored gas and QStash messages on their own account.

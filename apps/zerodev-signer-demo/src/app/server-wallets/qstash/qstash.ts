@@ -1,7 +1,6 @@
 import "server-only";
 
 import { Client, Receiver } from "@upstash/qstash";
-import type { Sent } from "../agent";
 import type { ExecuteRequest } from "../backend/agentExecute";
 import { requiredEnv as env } from "../backend/api";
 
@@ -96,12 +95,11 @@ export type ScheduledBatch = ExecuteRequest & {
 };
 
 /**
- * What happened when QStash delivered a scheduled batch, by message id. QStash
- * logs the delivery state but not our response, so the tx hash lives here.
+ * Why a scheduled batch failed when QStash delivered it, by message id.
  * Process memory only: a restart forgets it, the dev terminal still has it.
  * On globalThis because next dev may load this module once per route.
  */
-export type Outcome = { sent?: Sent; error?: string; at: number };
+export type Outcome = { error?: string; at: number };
 const outcomes: Map<string, Outcome> = ((globalThis as { __serverWalletOutcomes?: Map<string, Outcome> }).__serverWalletOutcomes ??= new Map());
 
 export function recordOutcome(messageId: string, outcome: Omit<Outcome, "at">) {

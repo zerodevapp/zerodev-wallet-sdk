@@ -1,7 +1,7 @@
 "use client";
 
-import { AlertCircle, Ban, Check, Clock, ExternalLink, Hourglass, Loader2, type LucideIcon, Play, RefreshCw, X } from "lucide-react";
-import { ErrorBox, linkChipClass, smallButtonClass } from "../../components/earn/ui";
+import { AlertCircle, Ban, Check, Clock, Hourglass, Loader2, type LucideIcon, Play, RefreshCw, X } from "lucide-react";
+import { ErrorBox, smallButtonClass } from "../../components/earn/ui";
 import { cn } from "../../lib/utils";
 import { demoChain } from "../demoChains";
 import type { BatchJob } from "./jobs/route";
@@ -143,12 +143,6 @@ function JobRow({
                 <span>{chain.name}</span>
               </>
             )}
-            {!job.sent && !job.error && job.state === "DELIVERED" && (
-              <>
-                <span aria-hidden>·</span>
-                <span title="The backend has restarted since; the dev terminal has the hash">hash not kept</span>
-              </>
-            )}
           </div>
         </div>
         {pending && (
@@ -175,22 +169,9 @@ function JobRow({
             </button>
           </div>
         )}
-        {job.sent && (
-          <a
-            href={`${chain?.blockExplorers?.default.url}/tx/${job.sent.txHash}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(linkChipClass, "shrink-0 font-mono", !job.sent.success && "border-red-200 text-red-700 hover:bg-red-50")}
-            title={job.sent.success ? "View the transaction" : "The transaction was included but reverted"}
-          >
-            <ExternalLink className="h-3 w-3" />
-            {!job.sent.success && "reverted "}
-            {job.sent.txHash.slice(0, 10)}…
-          </a>
-        )}
       </div>
 
-      {!job.sent && job.error && (
+      {job.error && (
         <p className="mt-2 flex items-start gap-1.5 text-xs text-red-700">
           <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
           <span className="min-w-0 break-words">{job.error}</span>
