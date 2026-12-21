@@ -132,6 +132,30 @@ describe('getSolanaWalletConnectWallet', () => {
     })
   })
 
+  it('proposes the latest declared chains, and leaves them alone when none are given', async () => {
+    const provider = fakeWcProvider()
+    const wallet = getSolanaWalletConnectWallet(provider, {
+      chains: [SOLANA_CAIP2.mainnet],
+    })
+    // The host rebuilt its config: same provider, other networks.
+    expect(
+      getSolanaWalletConnectWallet(provider, {
+        chains: [SOLANA_CAIP2.testnet],
+      }),
+    ).toBe(wallet)
+    expect(getSolanaWalletConnectWallet(provider)).toBe(wallet)
+    expect(wallet.chains).toEqual(['solana:testnet'])
+    provider.connect.mockImplementationOnce(async () => {
+      provider.session = fakeWcSession([mainnet()])
+    })
+    await wallet.features['standard:connect'].connect()
+    expect(provider.connect).toHaveBeenCalledWith({
+      optionalNamespaces: {
+        solana: expect.objectContaining({ chains: [SOLANA_CAIP2.testnet] }),
+      },
+    })
+  })
+
   it('re-reads the accounts when the wallet announces a chain change', () => {
     const { provider, wallet } = connected()
     const change = vi.fn()

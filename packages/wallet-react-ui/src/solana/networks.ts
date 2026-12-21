@@ -4,22 +4,21 @@ import {
   SOLANA_TESTNET_CHAIN,
   type SolanaChain,
 } from '@solana/wallet-standard-chains'
-import { SOLANA_CAIP2 } from './walletconnect/chains'
+import { solanaChainToCaip2s } from './walletconnect/chains'
 
 /**
  * A Solana cluster the app runs on. The kit's network model is the Wallet
  * Standard's: a cluster is one of its chain ids, which is what a wallet
  * account lists and what a signing call names. WalletConnect speaks CAIP-2
- * instead, so a network also carries the ids a session proposal lists for
- * it, deprecated spellings included so older wallets can approve.
+ * instead; the ids a session proposal lists for a chain come from the kit's
+ * own table (`solanaChainToCaip2s`), not from the network, so a declaration
+ * cannot propose one cluster under another's name.
  */
 export type SolanaNetwork = {
   /** The Wallet Standard chain id, `solana:mainnet` and so on. */
   chain: SolanaChain
   /** Display name. */
   name: string
-  /** CAIP-2 ids WalletConnect knows this cluster by, current first. */
-  caip2s: readonly string[]
   /** An RPC endpoint for this cluster, for the host's own client and for
    * the kit's RPC hooks when they land. Unused by signing. */
   rpcUrl?: string | undefined
@@ -29,21 +28,18 @@ export type SolanaNetwork = {
 export const solanaMainnet: SolanaNetwork = {
   chain: SOLANA_MAINNET_CHAIN,
   name: 'Solana',
-  caip2s: [SOLANA_CAIP2.mainnet, SOLANA_CAIP2.deprecatedMainnet],
   testnet: false,
 }
 
 export const solanaDevnet: SolanaNetwork = {
   chain: SOLANA_DEVNET_CHAIN,
   name: 'Solana Devnet',
-  caip2s: [SOLANA_CAIP2.devnet, SOLANA_CAIP2.deprecatedDevnet],
   testnet: true,
 }
 
 export const solanaTestnet: SolanaNetwork = {
   chain: SOLANA_TESTNET_CHAIN,
   name: 'Solana Testnet',
-  caip2s: [SOLANA_CAIP2.testnet],
   testnet: true,
 }
 
@@ -100,9 +96,11 @@ export function resolveSolanaNetworks(
   return { networks: [...networks], defaultChain }
 }
 
-/** The CAIP-2 ids a WalletConnect session proposal lists for `networks`. */
+/** The CAIP-2 ids a WalletConnect session proposal lists for `networks`:
+ * each chain's current id and its deprecated spelling, so older wallets can
+ * approve too. */
 export function walletConnectChainsOf(
   networks: readonly SolanaNetwork[],
 ): string[] {
-  return networks.flatMap((n) => [...n.caip2s])
+  return networks.flatMap((n) => [...solanaChainToCaip2s(n.chain)])
 }

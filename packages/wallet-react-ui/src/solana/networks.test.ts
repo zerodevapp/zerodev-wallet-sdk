@@ -62,4 +62,19 @@ describe('walletConnectChainsOf', () => {
       SOLANA_CAIP2.testnet,
     ])
   })
+
+  it('derives the ids from the chain, so a network cannot propose another cluster', () => {
+    // A host-built network is only a chain plus metadata; the ids come from
+    // the kit's own table.
+    const devnetByAnotherName = { ...solanaDevnet, name: 'Dev' }
+    expect(walletConnectChainsOf([devnetByAnotherName])).toEqual([
+      SOLANA_CAIP2.devnet,
+      SOLANA_CAIP2.deprecatedDevnet,
+    ])
+    expect(
+      walletConnectChainsOf([
+        { chain: 'solana:localnet', name: 'Local', testnet: true },
+      ]),
+    ).toEqual([])
+  })
 })
