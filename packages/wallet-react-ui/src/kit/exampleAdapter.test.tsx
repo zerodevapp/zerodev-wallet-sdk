@@ -54,9 +54,8 @@ const fakeDefinition: KitAdapterDefinition<'test:fake', FakeConnection> = {
   useWallets: () => installed,
   useWalletConnect: () => false,
   // No session to restore: settle the window on mount, as the Solana
-  // restore does when nothing is saved.
-  useRestore: (enabled) => {
-    const store = useKitStoreForTest()
+  // restore does when nothing is saved. The context carries the store.
+  useRestore: ({ store }, enabled) => {
     if (enabled) store.getState()['test:fake'].settleRestore()
   },
   useMembers: (_ctx, connection) => ({
@@ -112,7 +111,6 @@ function fakeAdapter(): KitAdapterPlugin {
 // --- harness ----------------------------------------------------------------
 
 let store = createStore({ adapters: [solanaAdapter(), fakeAdapter()] })
-const useKitStoreForTest = () => store
 vi.mock('../shared/hooks/useKitStore', () => ({
   useKitStore: () => store,
 }))
@@ -187,6 +185,26 @@ describe('a third namespace through the contract', () => {
     })
     expect(result.current['test:fake'].isConnected).toBe(false)
     expect(result.current.isConnected).toBe(false)
+  })
+
+  it('disconnect-all reaches every namespace even when one adapter throws synchronously', async () => {
+    const throwing = fakeAdapter()
+    throwing.definition = {
+      ...throwing.definition,
+      disconnect: () => {
+        throw new Error('fake refused')
+      },
+    }
+    store = createStore({ adapters: [throwing, solanaAdapter()] })
+    const solanaDisconnect = vi.spyOn(store.getState().solana, 'disconnect')
+    const { result } = renderHook(() => useZeroDevWalletKit())
+    await expect(
+      act(async () => {
+        await result.current.disconnect()
+      }),
+    ).rejects.toThrow('fake refused')
+    // The failure is reported, after the others had their turn.
+    expect(solanaDisconnect).toHaveBeenCalledTimes(1)
   })
 
   it('is read on its own through the namespaced view', async () => {

@@ -111,6 +111,7 @@ export type {
   SolanaConnectionStatus,
   SolanaStandardWallet,
 } from './solana/types.js'
+export type { KitAdapterSlices } from './store.js'
 export {
   type ZeroDevWalletConnectParams,
   zeroDevWalletConnect,

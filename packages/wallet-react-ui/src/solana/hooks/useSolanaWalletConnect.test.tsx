@@ -79,4 +79,13 @@ describe('useSolanaWalletConnect', () => {
     await waitFor(() => expect(result.current.wallet).not.toBeNull())
     expect(result.current.wallet?.chains).toEqual(['solana:testnet'])
   })
+
+  it('is disabled, and reads nothing it does not have, when the Solana adapter is not registered', () => {
+    store = createStore({ adapters: [] })
+    connectors.value = [stamped()]
+    const { result } = renderHook(() => useSolanaWalletConnect())
+    expect(result.current.enabled).toBe(false)
+    expect(result.current.wallet).toBeNull()
+    expect(init.fn).not.toHaveBeenCalled()
+  })
 })

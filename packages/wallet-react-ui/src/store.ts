@@ -72,64 +72,79 @@ export type CreateStoreOptions = {
 }
 
 export const createStore = ({
-  adapters = [solanaAdapter()],
+  adapters: registered = [solanaAdapter()],
 }: CreateStoreOptions = {}) => {
+  // A frozen copy: the registry must not change under a store whose slices
+  // and hook count were built from it.
+  const adapters = Object.freeze([...registered])
   validateAdapters(adapters)
-  const store = create<State>()(
-    subscribeWithSelector((set, get, store) => ({
-      adapters,
-      pendingRequests: [],
-      userConfirmationListenerActive: false,
-      evmConnectionsAtLoad: Promise.resolve(null),
-      setEvmConnectionsAtLoad: (connections) =>
-        set({ evmConnectionsAtLoad: connections }),
-      evmPairingPreloads: 0,
-      beginEvmPairingPreload: () =>
-        set((state) => ({ evmPairingPreloads: state.evmPairingPreloads + 1 })),
-      endEvmPairingPreload: () =>
-        set((state) => ({ evmPairingPreloads: state.evmPairingPreloads - 1 })),
-      evmConnects: 0,
-      beginEvmConnect: () =>
-        set((state) => ({ evmConnects: state.evmConnects + 1 })),
-      endEvmConnect: () =>
-        set((state) => ({ evmConnects: state.evmConnects - 1 })),
-      evmConnectObserved: false,
-      // Every mounted kit hook reports the same start and the same end;
-      // only the first write changes anything.
-      setEvmConnectObserved: (observed) =>
-        set((state) =>
-          state.evmConnectObserved === observed
-            ? state
-            : { evmConnectObserved: observed },
-        ),
-      addPendingRequest: (request) =>
-        set((state) => ({
-          pendingRequests: [...state.pendingRequests, request],
-        })),
-      removePendingRequest: (id) =>
-        set((state) => ({
-          pendingRequests: state.pendingRequests.filter((r) => r.id !== id),
-        })),
-      clearPendingRequests: () => set({ pendingRequests: [] }),
-      setUserConfirmationListenerActive: (active) =>
-        set({ userConfirmationListenerActive: active }),
+  return create<State>()(
+    subscribeWithSelector((set, get, store) => {
+      const core: Omit<State, keyof KitAdapterSlices> = {
+        adapters,
+        pendingRequests: [],
+        userConfirmationListenerActive: false,
+        evmConnectionsAtLoad: Promise.resolve(null),
+        setEvmConnectionsAtLoad: (connections) =>
+          set({ evmConnectionsAtLoad: connections }),
+        evmPairingPreloads: 0,
+        beginEvmPairingPreload: () =>
+          set((state) => ({
+            evmPairingPreloads: state.evmPairingPreloads + 1,
+          })),
+        endEvmPairingPreload: () =>
+          set((state) => ({
+            evmPairingPreloads: state.evmPairingPreloads - 1,
+          })),
+        evmConnects: 0,
+        beginEvmConnect: () =>
+          set((state) => ({ evmConnects: state.evmConnects + 1 })),
+        endEvmConnect: () =>
+          set((state) => ({ evmConnects: state.evmConnects - 1 })),
+        evmConnectObserved: false,
+        // Every mounted kit hook reports the same start and the same end;
+        // only the first write changes anything.
+        setEvmConnectObserved: (observed) =>
+          set((state) =>
+            state.evmConnectObserved === observed
+              ? state
+              : { evmConnectObserved: observed },
+          ),
+        addPendingRequest: (request) =>
+          set((state) => ({
+            pendingRequests: [...state.pendingRequests, request],
+          })),
+        removePendingRequest: (id) =>
+          set((state) => ({
+            pendingRequests: state.pendingRequests.filter((r) => r.id !== id),
+          })),
+        clearPendingRequests: () => set({ pendingRequests: [] }),
+        setUserConfirmationListenerActive: (active) =>
+          set({ userConfirmationListenerActive: active }),
 
-      ...createAuthStoreSlice(set, get, store),
-      ...Object.assign(
-        {},
-        ...adapters.map((plugin) => plugin.createSlice(set, get, store)),
-      ),
-    })),
+        ...createAuthStoreSlice(set, get, store),
+      }
+      // Each plugin contributes exactly its namespace's key: a slice under
+      // another name would leave its adapter reading `undefined` on every
+      // render, and one under a core key (`auth`, `pendingRequests`) would
+      // replace the kit's own state.
+      const slices = adapters.map((plugin) => {
+        const ns = plugin.definition.namespace
+        if (ns in core) {
+          throw new Error(
+            `zeroDevWallet: the ${ns} namespace is a core part of the kit store and cannot be an adapter`,
+          )
+        }
+        const slice = plugin.createSlice(set, get, store)
+        const keys = Object.keys(slice)
+        if (keys.length !== 1 || keys[0] !== ns) {
+          throw new Error(
+            `zeroDevWallet: the ${ns} adapter's createSlice must produce exactly one key, its namespace, but produced ${keys.length ? keys.join(', ') : 'none'}`,
+          )
+        }
+        return slice
+      })
+      return Object.assign(core, ...slices) as State
+    }),
   )
-  // A plugin that keyed its slice under another name would leave its
-  // adapter reading `undefined` on every render; say so now instead.
-  const state = store.getState()
-  for (const { definition } of adapters) {
-    if (!definition.slice(state)) {
-      throw new Error(
-        `zeroDevWallet: the ${definition.namespace} adapter's createSlice did not produce a slice under its namespace`,
-      )
-    }
-  }
-  return store
 }

@@ -5,13 +5,16 @@ import { isZeroDevWalletConnect } from '../../auth/utils/isZeroDevWalletConnect'
 import { useKitStore } from '../../shared/hooks/useKitStore'
 import { errorMessage } from '../../shared/utils/errorMessage'
 import type { ZeroDevWalletConnectStamp } from '../../zeroDevWalletConnect'
-import { walletConnectChainsOf } from '../networks'
+import { type SolanaNetwork, walletConnectChainsOf } from '../networks'
+import type { SolanaStoreSlice } from '../solanaStoreSlice'
 import type { SolanaStandardWallet } from '../types'
 import { getSolanaWalletConnectProvider } from '../walletconnect/provider'
 import { getSolanaWalletConnectWallet } from '../walletconnect/wallet'
 
 export type SolanaWalletConnect = {
-  /** True when the wagmi config's `zeroDevWalletConnect` has `solana` on. */
+  /** True when the wagmi config's `zeroDevWalletConnect` has `solana` on
+   * and the Solana adapter is registered on `zeroDevWallet({ adapters })`:
+   * the door opens into that adapter's slot. */
   enabled: boolean
   /** The WalletConnect wallet, once the SDK has loaded; null before that,
    * when disabled, or when `load` is false. Whether it holds a session is
@@ -31,6 +34,8 @@ export type SolanaWalletConnect = {
  * answered, at no cost: a second WalletConnect core is worth starting only
  * when a pairing or a restore needs it.
  */
+const NO_NETWORKS: readonly SolanaNetwork[] = []
+
 export function useSolanaWalletConnect(load = true): SolanaWalletConnect {
   const connectors = useConnectors()
   const params = (
@@ -38,10 +43,20 @@ export function useSolanaWalletConnect(load = true): SolanaWalletConnect {
       | (ReturnType<typeof useConnectors>[number] & ZeroDevWalletConnectStamp)
       | undefined
   )?.zdWalletConnectParams
-  const enabled = !!params?.solana
+  const store = useKitStore()
+  // Without the Solana adapter there is no slot for a session to land in
+  // and no slice to read; the default sign-up mounts this door's sheet
+  // regardless, so it has to answer "disabled" rather than throw.
+  const registered = useStore(store, (s) =>
+    s.adapters.some((p) => p.definition.namespace === 'solana'),
+  )
+  const enabled = !!params?.solana && registered
   // The proposal lists the host's declared networks; they are fixed at
   // config time, so reading them once per render is as good as a memo.
-  const networks = useStore(useKitStore(), (s) => s.solana.networks)
+  const networks = useStore(
+    store,
+    (s) => (s as Partial<SolanaStoreSlice>).solana?.networks ?? NO_NETWORKS,
+  )
 
   const [wallet, setWallet] = useState<SolanaStandardWallet | null>(null)
   const [error, setError] = useState<string | null>(null)
