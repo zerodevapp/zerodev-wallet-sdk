@@ -4,18 +4,17 @@ import {
   type AuthStoreSlice,
   createAuthStoreSlice,
 } from './auth/authStoreSlice'
+import { type KitAdapterPlugin, validateAdapters } from './kit/adapter'
+import { solanaAdapter } from './kit/solana'
 import type { EvmConnectionAtLoad } from './solana/evmAdoptionGuard'
-import {
-  resolveSolanaNetworks,
-  type SolanaNetworksConfig,
-} from './solana/networks'
-import {
-  createSolanaStoreSlice,
-  type SolanaStoreSlice,
-} from './solana/solanaStoreSlice'
+import type { SolanaStoreSlice } from './solana/solanaStoreSlice'
 import type { PendingRequest } from './types.js'
 
 export type State = {
+  /** The chain adapters this kit was configured with, in registration
+   * order. Each contributed its slice below; `useZeroDevWalletKit` builds
+   * an adapter per entry. Fixed for the life of the store. */
+  adapters: readonly KitAdapterPlugin[]
   pendingRequests: PendingRequest[]
   userConfirmationListenerActive: boolean
   /** The EVM connections wagmi had persisted when the page loaded, taken by
@@ -53,15 +52,32 @@ export type State = {
   clearPendingRequests: () => void
   setUserConfirmationListenerActive: (active: boolean) => void
 } & AuthStoreSlice &
-  SolanaStoreSlice
+  KitAdapterSlices
 
-export type CreateStoreOptions = {
-  solana?: SolanaNetworksConfig | undefined
+/**
+ * Each registered adapter's slice of the store, keyed by namespace. An
+ * interface, so a third adapter adds its slice by module augmentation, as
+ * it adds its wallet and members types. Typed statically for the adapters
+ * the build knows of; present at runtime when that adapter is registered,
+ * which the Solana one is by default.
+ */
+export interface KitAdapterSlices {
+  solana: SolanaStoreSlice['solana']
 }
 
-export const createStore = ({ solana }: CreateStoreOptions = {}) =>
-  create<State>()(
+export type CreateStoreOptions = {
+  /** The chain adapters to compose the kit from. Omitted, the Solana
+   * adapter with its default networks. */
+  adapters?: readonly KitAdapterPlugin[] | undefined
+}
+
+export const createStore = ({
+  adapters = [solanaAdapter()],
+}: CreateStoreOptions = {}) => {
+  validateAdapters(adapters)
+  const store = create<State>()(
     subscribeWithSelector((set, get, store) => ({
+      adapters,
       pendingRequests: [],
       userConfirmationListenerActive: false,
       evmConnectionsAtLoad: Promise.resolve(null),
@@ -99,6 +115,21 @@ export const createStore = ({ solana }: CreateStoreOptions = {}) =>
         set({ userConfirmationListenerActive: active }),
 
       ...createAuthStoreSlice(set, get, store),
-      ...createSolanaStoreSlice(resolveSolanaNetworks(solana))(set, get, store),
+      ...Object.assign(
+        {},
+        ...adapters.map((plugin) => plugin.createSlice(set, get, store)),
+      ),
     })),
   )
+  // A plugin that keyed its slice under another name would leave its
+  // adapter reading `undefined` on every render; say so now instead.
+  const state = store.getState()
+  for (const { definition } of adapters) {
+    if (!definition.slice(state)) {
+      throw new Error(
+        `zeroDevWallet: the ${definition.namespace} adapter's createSlice did not produce a slice under its namespace`,
+      )
+    }
+  }
+  return store
+}

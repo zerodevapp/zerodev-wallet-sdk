@@ -8,8 +8,8 @@ import {
   NotAuthenticatedError,
 } from '@zerodev/wallet-react'
 import { AuthFlowDismissedError } from './auth/utils/isCancellationError.js'
+import type { KitAdapterPlugin } from './kit/adapter.js'
 import { readEvmConnectionsAtLoad } from './solana/evmAdoptionGuard.js'
-import type { SolanaNetworksConfig } from './solana/networks.js'
 import { createStore } from './store.js'
 import type { Request, RequestMethod } from './types.js'
 import { version } from './version.js'
@@ -24,11 +24,16 @@ const DEFAULT_SIGNING_PROMPT_METHODS: RequestMethod[] = [
 
 /** The base connector's params, plus what the kit adds of its own. */
 export type ZeroDevKitConnectorParams = ZeroDevWalletConnectorParams & {
-  /** The Solana clusters the app runs on and which one signing targets
-   * by default. Omitted, mainnet and devnet with mainnet current. The
-   * WalletConnect door (`zeroDevWalletConnect({ solana: true })`) proposes
-   * these to the wallet. */
-  solana?: SolanaNetworksConfig | undefined
+  /**
+   * The chain adapters the kit composes from, beside the EVM side wagmi
+   * provides: `useZeroDevWalletKit()` carries one adapter per entry, and the
+   * kit store one slice. Omitted, `[solanaAdapter()]`: Solana with mainnet
+   * and devnet, mainnet current. Pass `solanaAdapter({ networks,
+   * defaultChain })` to declare the clusters, or an empty list for an
+   * EVM-only kit. The Solana sign-up units need the Solana adapter
+   * registered.
+   */
+  adapters?: readonly KitAdapterPlugin[] | undefined
 }
 
 function requireUserConfirmation(
@@ -71,14 +76,15 @@ function waitForAuthFlow(store: ReturnType<typeof createStore>): Promise<void> {
 export function zeroDevWallet(
   params: ZeroDevKitConnectorParams,
 ): CreateConnectorFn {
-  const { solana, ...baseParams } = params
+  const { adapters, ...baseParams } = params
   const baseFactory = baseZeroDevWallet({
     ...baseParams,
     sdkVersion: params.sdkVersion ?? `@zerodev/wallet-react-ui@${version}`,
   })
-  // Validated here, at config time, so a bad network declaration fails the
-  // app's boot with its message rather than the first signing call.
-  const store = createStore({ solana })
+  // Each adapter validated its config in its factory, at config time, so a
+  // bad declaration fails the app's boot with its message rather than the
+  // first signing call.
+  const store = createStore({ adapters })
 
   return (wagmiConfig) => {
     const connector = baseFactory(wagmiConfig)

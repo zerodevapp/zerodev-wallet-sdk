@@ -20,11 +20,13 @@ import {
   isInstalledEvmConnector,
   isSameWallet,
 } from '../solana/evmAdoptionGuard.js'
+import { anyAdapterConnected } from './adapter.js'
 import {
   type AdapterContext,
   endCompletedAuthFlow,
   kitConnectorOf,
 } from './shared.js'
+import { solanaConnectionOf } from './solana.js'
 import type { KitAccountStatus, KitAdapter, KitConnectParams } from './types.js'
 
 /**
@@ -109,7 +111,7 @@ export async function disconnectEvm(
   // connector (`isInstalledEvmConnector`) can share a browser extension; a
   // WalletConnect or SDK session named like one (Phantom on a phone) has
   // nothing to do with the Phantom extension and gets its own disconnect.
-  const solanaConnection = store.getState().solana.connection
+  const solanaConnection = solanaConnectionOf(store)
   const solanaWallet =
     keepSolana && solanaConnection?.source === 'standard'
       ? solanaConnection.wallet
@@ -226,12 +228,10 @@ export function useEip155Adapter(ctx: AdapterContext): KitAdapter<'eip155'> {
       ),
       walletConnect: connectors.some(isZeroDevWalletConnect),
       connect: (params) => connectEvm({ store, config }, params),
-      // Keep Solana when it is connected through the same wallet.
+      // Keep the other namespaces when one is connected through the same
+      // wallet.
       disconnect: () =>
-        disconnectEvm(
-          { store, config },
-          store.getState().solana.connection !== null,
-        ),
+        disconnectEvm({ store, config }, anyAdapterConnected(store)),
     }),
     [
       connected,
