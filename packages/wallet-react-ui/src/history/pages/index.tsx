@@ -15,13 +15,15 @@ import { useSignedOut } from './useSignedOut'
  * after sending.
  */
 export type TxHistoryDataApi = {
-  baseUrl: string
+  /** Overrides the Data API origin. Leave it out for the hosted one. */
+  baseUrl?: string | undefined
   environment?: DataApiEnvironment
   chainIds?: readonly DataApiChainId[]
 }
 
 export interface TxHistoryProps {
-  dataApi: TxHistoryDataApi
+  /** What to read. Leave it out for mainnet history on every chain. */
+  dataApi?: TxHistoryDataApi
   /** Shows the close button. Leave it out when the widget sits inline in a
    * page and has nothing to close. */
   onClose?: () => void

@@ -19,10 +19,7 @@ says history is not available for this wallet.
 ```ts
 import { useTransactionHistory } from '@zerodev/wallet-data'
 
-const history = useTransactionHistory({
-  baseUrl: process.env.NEXT_PUBLIC_ZERODEV_DATA_API_URL!,
-  environment: 'mainnet',
-})
+const history = useTransactionHistory({ environment: 'mainnet' })
 
 const items = history.data?.pages.flatMap((page) => page.items) ?? []
 ```
@@ -34,7 +31,6 @@ available:
 import { getTransactionHistory } from '@zerodev/wallet-data'
 
 const firstPage = await getTransactionHistory(config, {
-  baseUrl: process.env.ZERODEV_DATA_API_URL!,
   environment: 'mainnet',
 })
 ```
@@ -49,7 +45,8 @@ Kernel account derived from it.
 `imageUri` and `iconUri` on an item are third-party URLs, passed through from
 the Data API's upstream provider. Render them with a fallback: the host can
 be blocked by your Content Security Policy, and an image can be missing.
-Your policy's `connect-src` must include the Data API origin.
+Your policy's `connect-src` must include the Data API origin,
+`https://data-api.zerodev.app` by default.
 
 ### Filtering by chain
 
@@ -61,7 +58,6 @@ the current one.
 import { useTransactionHistory } from '@zerodev/wallet-data'
 
 const history = useTransactionHistory({
-  baseUrl: process.env.NEXT_PUBLIC_ZERODEV_DATA_API_URL!,
   chainIds: ['ethereum', 'arbitrum'],
 })
 ```
@@ -102,7 +98,7 @@ It resolves `false` on timeout, on unmount, or when the monthly budget is
 spent.
 
 ```tsx
-const history = useTransactionHistory({ baseUrl })
+const history = useTransactionHistory()
 const { sendTransactionAsync } = useSendTransaction()
 
 async function send() {
@@ -143,7 +139,7 @@ import {
 
 useQuery({
   queryKey: ['my-history', address],
-  queryFn: ({ signal }) => getTransactionHistory(config, { baseUrl, signal }),
+  queryFn: ({ signal }) => getTransactionHistory(config, { signal }),
   retry: transactionHistoryRetry,
   retryDelay: transactionHistoryRetryDelay,
 })
@@ -158,16 +154,21 @@ import { transactionHistoryQueryKey } from '@zerodev/wallet-data'
 
 queryClient.resetQueries({
   queryKey: transactionHistoryQueryKey({
-    baseUrl,
     walletAddress: address,
     environment: 'mainnet',
   }),
 })
 ```
 
-The Data API origin is required while this feature is in Alpha. A URL
-embedded in a browser or React Native application is observable and should be
-treated as feature configuration, not as a secret.
+### Using another Data API
+
+Requests go to `DEFAULT_DATA_API_URL`, the hosted Data API. Pass `baseUrl` to
+`useTransactionHistory`, `getTransactionHistory` and
+`transactionHistoryQueryKey` to use another origin, for example a staging or
+local one. It must be an origin with no path.
+
+Transaction history is in Alpha: the API and the limits can change between
+releases.
 
 ## Test fixtures
 

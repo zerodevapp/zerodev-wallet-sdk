@@ -42,3 +42,4 @@ export {
   transactionHistoryQueryKey,
   useTransactionHistory,
 } from './transactionHistory/useTransactionHistory.js'
+export { DEFAULT_DATA_API_URL } from './transport/requestDataApi.js'

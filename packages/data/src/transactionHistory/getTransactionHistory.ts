@@ -12,7 +12,10 @@ import {
 } from '@zerodev/wallet-react'
 import { isEmbeddedWallet, UnsupportedWalletError } from '../embeddedWallet.js'
 import { InvalidDataApiResponseError } from '../errors.js'
-import { requestDataApiGet } from '../transport/requestDataApi.js'
+import {
+  DEFAULT_DATA_API_URL,
+  requestDataApiGet,
+} from '../transport/requestDataApi.js'
 
 const TRANSACTION_HISTORY_PATH = '/v1/me/transaction-history'
 
@@ -26,7 +29,7 @@ const TRANSACTION_HISTORY_PATH = '/v1/me/transaction-history'
  */
 export async function getTransactionHistory(
   config: Config,
-  parameters: getTransactionHistory.Parameters,
+  parameters: getTransactionHistory.Parameters = {},
 ): Promise<getTransactionHistory.ReturnType> {
   const { chainIds } = parameters
   if (chainIds?.length === 0) throw new TypeError('chainIds must not be empty')
@@ -50,7 +53,7 @@ export async function getTransactionHistory(
     ...(parameters.fresh === true ? { fresh: 'true' } : {}),
   }
   const body = await requestDataApiGet({
-    baseUrl: parameters.baseUrl,
+    baseUrl: parameters.baseUrl ?? DEFAULT_DATA_API_URL,
     environment: parameters.environment ?? 'mainnet',
     path: TRANSACTION_HISTORY_PATH,
     projectId,
@@ -67,7 +70,8 @@ export async function getTransactionHistory(
 
 export declare namespace getTransactionHistory {
   type Parameters = {
-    baseUrl: string
+    /** Overrides the Data API origin. Defaults to `DEFAULT_DATA_API_URL`. */
+    baseUrl?: string | undefined
     chainIds?: readonly DataApiChainId[]
     environment?: DataApiEnvironment
     signal?: AbortSignal

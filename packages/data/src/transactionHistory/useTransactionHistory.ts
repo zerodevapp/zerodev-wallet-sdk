@@ -21,6 +21,7 @@ import {
   useConfig,
 } from 'wagmi'
 import { isEmbeddedWallet, UnsupportedWalletError } from '../embeddedWallet.js'
+import { DEFAULT_DATA_API_URL } from '../transport/requestDataApi.js'
 import { getTransactionHistory } from './getTransactionHistory.js'
 import {
   isQuotaExhaustedError,
@@ -52,19 +53,27 @@ const WAIT_FOR_TRANSACTION_DELAYS_MS = [
   2_000, 3_000, 5_000, 8_000, 13_000, 20_000,
 ]
 
-export function transactionHistoryQueryKey(input: {
-  baseUrl: string
+export function transactionHistoryQueryKey({
+  baseUrl = DEFAULT_DATA_API_URL,
+  ...input
+}: {
+  baseUrl?: string | undefined
   walletAddress: string | null
   environment: DataApiEnvironment
   chainIds?: readonly DataApiChainId[] | undefined
 }) {
-  return ['zeroDev', 'dataApi', 'transactionHistory', input] as const
+  return [
+    'zeroDev',
+    'dataApi',
+    'transactionHistory',
+    { baseUrl, ...input },
+  ] as const
 }
 
 export function useTransactionHistory<
   config extends Config = ResolvedRegister['config'],
 >(
-  parameters: useTransactionHistory.Parameters<config>,
+  parameters: useTransactionHistory.Parameters<config> = {},
 ): useTransactionHistory.ReturnType {
   const { baseUrl, chainIds, query } = parameters
   const config = useConfig(parameters)
@@ -224,7 +233,8 @@ function notQuotaExhausted(query: { state: { error: unknown } }): boolean {
 
 export declare namespace useTransactionHistory {
   type Parameters<config extends Config = Config> = ConfigParameter<config> & {
-    baseUrl: string
+    /** Overrides the Data API origin. Defaults to `DEFAULT_DATA_API_URL`. */
+    baseUrl?: string | undefined
     chainIds?: readonly DataApiChainId[]
     environment?: DataApiEnvironment
     query?:
