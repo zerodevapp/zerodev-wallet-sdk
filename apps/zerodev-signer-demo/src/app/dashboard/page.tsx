@@ -1,6 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { OnrampForm } from "@zerodev/onramp-react-ui";
+import { Screen, TopNav } from "@zerodev/react-ui";
 import { useAuthenticators } from "@zerodev/wallet-react";
 import {
   ConnectWallet,
@@ -17,6 +19,7 @@ import {
 import {
   Check,
   Copy,
+  CreditCard,
   ExternalLink,
   FileSignature,
   History,
@@ -50,6 +53,7 @@ export const dynamic = 'force-dynamic';
 
 const DATA_API_BASE_URL = process.env.NEXT_PUBLIC_DATA_API_BASE_URL;
 const HISTORY_ENABLED = Boolean(DATA_API_BASE_URL);
+const ONRAMP_BASE_URL = process.env.NEXT_PUBLIC_ONRAMP_BASE_URL;
 
 type ActiveTab = "signing" | "mint" | "send" | "earn";
 type BatchAsset = "ETH" | "USDC";
@@ -132,6 +136,7 @@ export default function DashboardPage() {
   const [copied, setCopied] = useState<"evm" | "solana" | null>(null);
   const [showExportModal, setShowExportModal] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showBuy, setShowBuy] = useState(false);
   const [gaslessTxCount, setGaslessTxCount] = useState(0);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isBalanceRefreshing, setIsBalanceRefreshing] = useState(false);
@@ -557,6 +562,18 @@ export default function DashboardPage() {
           <TxHistory dataApi={dataApi} onClose={() => setShowHistory(false)} />
         </div>
       )}
+      {ONRAMP_BASE_URL && showBuy && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Screen topNav={<TopNav title="Buy crypto" onRightButtonClick={() => setShowBuy(false)} />}>
+            <OnrampForm
+              baseUrl={ONRAMP_BASE_URL}
+              projectId={process.env.NEXT_PUBLIC_ZERODEV_PROJECT_ID!}
+              environment="sandbox"
+              walletAddress={address}
+            />
+          </Screen>
+        </div>
+      )}
       {/* The terminal `authenticated` step renders nothing inside ConnectWallet
           (passkey, Google or email from "More options"), so the overlay must
           not outlive it, or it would sit over the dashboard. */}
@@ -612,6 +629,16 @@ export default function DashboardPage() {
               </div>
               <div className="flex items-center gap-2">
                 {evmReady && <ChainSelector className="h-9 rounded-full px-3 text-xs" />}
+                {evmReady && ONRAMP_BASE_URL && (
+                  <button
+                    onClick={() => setShowBuy(true)}
+                    className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-white px-3 text-xs font-semibold text-[#423a32] transition-colors hover:bg-[var(--surface-warm)]"
+                    title="Buy crypto with a card"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Buy
+                  </button>
+                )}
                 {evmReady && HISTORY_ENABLED && (
                   <button
                     onClick={() => setShowHistory(true)}

@@ -314,6 +314,9 @@ importers:
       '@zerodev/ecdsa-validator':
         specifier: ^5.4.9
         version: 5.4.9(@zerodev/sdk@5.5.10(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6)))(viem@2.55.5(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.6))
+      '@zerodev/onramp-react-ui':
+        specifier: workspace:*
+        version: link:../../packages/onramp-react-ui
       '@zerodev/react-ui':
         specifier: workspace:*
         version: link:../../packages/react-ui
