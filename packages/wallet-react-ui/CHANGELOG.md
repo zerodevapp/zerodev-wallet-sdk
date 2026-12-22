@@ -1,5 +1,17 @@
 # @zerodev/wallet-react-ui
 
+## 0.2.2
+
+### Patch Changes
+
+- 672dcb0: feat: export `TxHistoryStatus`, `AssetFallback` and `StackedAsset`, the types of `TxHistoryEntry`'s fields, so a custom row component can name them.
+- 672dcb0: fix: `TxHistory` hides **Load more** when the last page has `hasMore: false`. The Data API sends a `next` cursor on any page that has items, so a wallet with fewer than 100 transactions got a button that loaded an empty page. `useTransactionHistory` is unchanged, and `hasNextPage` still follows `next`.
+- 672dcb0: feat: re-export `useTransactionHistory`, `dataApiChainId`, `eip155ChainId`, `DataApiChainId` and `DataApiEnvironment` from `@zerodev/wallet-data`, and name the `dataApi` prop type `TxHistoryDataApi`. An app that renders `TxHistory` can call the hook with the same object, for example to `waitForTransaction` after sending, without installing a second package.
+- 672dcb0: feat: `onClose` is optional on `TxHistory` and `TxHistoryView`. Without it the close button is not rendered, so the widget can sit inline in a page or a tab.
+- Updated dependencies [672dcb0]
+- Updated dependencies [672dcb0]
+  - @zerodev/wallet-data@0.2.0
+
 ## 0.2.1
 
 ### Patch Changes

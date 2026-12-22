@@ -1,5 +1,15 @@
 # @zerodev/wallet-data
 
+## 0.2.0
+
+### Minor Changes
+
+- 672dcb0: feat: take `@zerodev/data-api-contract` 0.5.0. `DATA_API_CHAINS`, `dataApiChainId` and `eip155ChainId` are exported, so an app can go from a wagmi chain id to a Data API chain id and back. Unparsed history items now carry an `id`, and a page can carry `hasMore`. Requires a Data API that sends `id` on unparsed items.
+
+### Patch Changes
+
+- 672dcb0: fix: `DataApiError.message` ends with the reason the Data API gave, for example `Data API request failed with status 400: invalid chainIds`. The reason was only in `body`.
+
 ## 0.1.1
 
 ### Patch Changes
