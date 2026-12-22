@@ -9,13 +9,22 @@ import { toTxHistoryEntry } from '../utils/toTxHistoryEntry'
 import { TxHistoryView } from './TxHistoryView'
 import { useSignedOut } from './useSignedOut'
 
+/**
+ * What `TxHistory` reads. Pass the same object to `useTransactionHistory` to
+ * share the widget's cache entry, for example to call `waitForTransaction`
+ * after sending.
+ */
+export type TxHistoryDataApi = {
+  baseUrl: string
+  environment?: DataApiEnvironment
+  chainIds?: readonly DataApiChainId[]
+}
+
 export interface TxHistoryProps {
-  dataApi: {
-    baseUrl: string
-    environment?: DataApiEnvironment
-    chainIds?: readonly DataApiChainId[]
-  }
-  onClose: () => void
+  dataApi: TxHistoryDataApi
+  /** Shows the close button. Leave it out when the widget sits inline in a
+   * page and has nothing to close. */
+  onClose?: () => void
   className?: string
   size?: 'sm' | 'md' | 'lg'
 }
@@ -53,7 +62,7 @@ export function TxHistory({
   return (
     <TxHistoryView
       feed={feed}
-      onClose={onClose}
+      {...(onClose && { onClose })}
       {...(className && { className })}
       {...(size && { size })}
     />
@@ -80,10 +89,15 @@ function toFeed(
     }
   }
   const updatedAt = history.data.pages[0]?.cache?.fetchedAt
+  // The Data API sends `next` on any page that has items. `hasMore: false`
+  // says the page behind it is empty. An API without the flag keeps the
+  // button.
+  const lastPageHasMore = history.data.pages.at(-1)?.hasMore !== false
   return {
     status: 'ready',
     entries,
-    hasMore: history.isLoadMoreError || history.hasNextPage,
+    hasMore:
+      history.isLoadMoreError || (history.hasNextPage && lastPageHasMore),
     loadingMore: history.isFetchingNextPage,
     loadMore: () => {
       history.fetchNextPage()

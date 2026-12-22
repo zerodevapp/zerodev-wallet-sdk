@@ -4,7 +4,7 @@ import type {
   TransactionHistoryOperation,
 } from "@zerodev/wallet-data";
 import {
-  TRANSACTION_HISTORY_FIXTURE_IDS,
+  TRANSACTION_HISTORY_FIXTURE_LIST,
   TRANSACTION_HISTORY_FIXTURES,
 } from "@zerodev/wallet-data/fixtures";
 import {
@@ -27,37 +27,22 @@ const LOAD_DELAY_MS = 800;
 
 /**
  * Every published golden as a row, plus the three borrowed operations.
- * Goldens share Zerion ids and hashes across shapes, so each parsed row is
- * re-keyed by its fixture id and each unparsed row by its position. Timestamps step back five hours per row from `nowSeconds` so
- * the list shows "Today", "Yesterday" and dated headers; the unparsed golden
- * recorded without one gets one too, so it renders as an inert row.
+ * Timestamps step back five hours per row from `nowSeconds` so the list shows
+ * "Today", "Yesterday" and dated headers; the unparsed golden recorded
+ * without one gets one too, so it renders as an inert row.
  */
 export function buildFixtureRows(nowSeconds: number): TxHistoryEntry[] {
-  const goldens: TransactionHistoryItem[] = TRANSACTION_HISTORY_FIXTURE_IDS.map(
-    (id) => {
-      const item: TransactionHistoryItem = TRANSACTION_HISTORY_FIXTURES[id];
-      return "kind" in item ? item : { ...item, id };
-    },
-  );
   const borrowed: TransactionHistoryItem[] = BORROWED_OPERATIONS.map(
     (operation) => ({
       ...TRANSACTION_HISTORY_FIXTURES.executeNoAsset,
-      id: `executeNoAsset-${operation}`,
+      id: `${TRANSACTION_HISTORY_FIXTURES.executeNoAsset.id}-${operation}`,
       operation,
     }),
   );
-  return [...goldens, ...borrowed].flatMap((item, i) => {
-    const timestamp = nowSeconds - i * HOURS_5;
-    const row: TransactionHistoryItem =
-      "kind" in item
-        ? {
-            ...item,
-            timestamp,
-            txHash: `${item.txHash.slice(0, -2)}${i.toString(16).padStart(2, "0")}`,
-          }
-        : { ...item, timestamp };
-    return toTxHistoryEntry(row) ?? [];
-  });
+  return [...TRANSACTION_HISTORY_FIXTURE_LIST, ...borrowed].flatMap(
+    (item, i) =>
+      toTxHistoryEntry({ ...item, timestamp: nowSeconds - i * HOURS_5 }) ?? [],
+  );
 }
 
 /**

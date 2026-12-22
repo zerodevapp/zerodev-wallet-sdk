@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { TransactionHistoryTransaction } from '@zerodev/wallet-data'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { pendingTx, sendTx, swapTx } from '../fixtures'
 import type { HistoryFeed } from '../types'
 import { toTxHistoryEntry } from '../utils/toTxHistoryEntry'
@@ -27,6 +27,21 @@ describe('TxHistoryView', () => {
     expect(screen.getAllByText('Transaction details')).toHaveLength(2)
     expect(screen.queryByText('Swapped ETH → USDC')).toBeNull()
     expect(screen.getAllByRole('button')).toHaveLength(2)
+  })
+
+  it('closes from the close button', () => {
+    const onClose = vi.fn()
+    render(<TxHistoryView feed={ready([sendTx])} onClose={onClose} />)
+    fireEvent.click(screen.getByText('Sent USDC'))
+    const [, close] = screen.getAllByRole('button')
+    fireEvent.click(close as HTMLElement)
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('has no close button without onClose', () => {
+    render(<TxHistoryView feed={ready([sendTx])} />)
+    fireEvent.click(screen.getByText('Sent USDC'))
+    expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 
   it('returns to the list from the back chevron', () => {

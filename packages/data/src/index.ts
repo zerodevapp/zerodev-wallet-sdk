@@ -18,7 +18,12 @@ export type {
   TransactionHistoryTransfer,
   UnparsedTransactionHistoryItem,
 } from '@zerodev/data-api-contract'
-export { DATA_API_CHAIN_IDS } from '@zerodev/data-api-contract'
+export {
+  DATA_API_CHAIN_IDS,
+  DATA_API_CHAINS,
+  dataApiChainId,
+  eip155ChainId,
+} from '@zerodev/data-api-contract'
 export type { DataApiEnvironment } from '@zerodev/data-api-stamp'
 export { UnsupportedWalletError } from './embeddedWallet.js'
 export {
