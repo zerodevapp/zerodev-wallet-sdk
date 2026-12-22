@@ -24,6 +24,10 @@ export default defineConfig({
         __dirname,
         'packages/react-ui/src/index.ts',
       ),
+      '@zerodev/onramp-react-ui': path.resolve(
+        __dirname,
+        'packages/onramp-react-ui/src/index.ts',
+      ),
       'react-native': 'react-native-web',
     },
   },
