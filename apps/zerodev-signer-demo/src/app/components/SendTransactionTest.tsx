@@ -70,7 +70,7 @@ export function SendTransactionTest({
   mode?: TransactionMode
   batchAsset?: BatchAsset
   onBatchAssetChange?: (asset: BatchAsset) => void
-  onGaslessTransaction?: () => void
+  onGaslessTransaction?: (hash: `0x${string}`) => void
 }) {
   const [internalMode, setInternalMode] = useState<TransactionMode>("mint-nft");
   const mode = fixedMode ?? internalMode;
@@ -396,7 +396,7 @@ export function SendTransactionTest({
         setBatchTxHashes([txHash]);
         if (!countedTxHashes.current.has(txHash)) {
           countedTxHashes.current.add(txHash);
-          onGaslessTransaction?.();
+          onGaslessTransaction?.(txHash);
         }
       }
       await refreshBalances();
@@ -451,7 +451,7 @@ export function SendTransactionTest({
     }
     if (!mintTxHash || countedTxHashes.current.has(mintTxHash)) return;
     countedTxHashes.current.add(mintTxHash);
-    onGaslessTransaction?.();
+    onGaslessTransaction?.(mintTxHash);
   }, [mintTxHash, onGaslessTransaction]);
 
   useEffect(() => {
