@@ -1,0 +1,127 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import * as client from './client'
+import { OnrampForm } from './OnrampForm'
+
+vi.mock('./client')
+
+const USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
+const props = {
+  baseUrl: 'http://api.test',
+  projectId: 'project',
+  walletAddress: '0x0f7825ca1fb359e3914b6ce61f370e776c8ca87b',
+}
+
+const quote = (provider: string, tokenAmount: string) => ({
+  provider,
+  tokenAmount,
+  paymentMethod: 'CREDIT_DEBIT_CARD',
+  fiatCurrency: 'USD',
+  fiatAmount: 100,
+  token: 'USDC_ARBITRUM',
+  exchangeRate: 1.06,
+  fees: { total: 6.07, provider: 4.99, network: null, partner: 1 },
+  score: 88,
+  lowKyc: false,
+})
+
+beforeEach(() => {
+  vi.mocked(client.getOnrampOptions).mockResolvedValue({
+    country: 'US',
+    countries: [{ code: 'US', name: 'United States', flagUrl: null }],
+    fiatCurrencies: [{ code: 'USD', name: 'US Dollar', logoUrl: null }],
+    defaultFiatCurrency: 'USD',
+    paymentMethods: [
+      {
+        code: 'CREDIT_DEBIT_CARD',
+        name: 'Card',
+        type: 'CARD',
+        logoUrls: { light: null, dark: null },
+      },
+    ],
+    providers: [
+      {
+        code: 'TRANSAK',
+        name: 'Transak',
+        logoUrls: { light: null, dark: null },
+        websiteUrl: null,
+        supportUrl: null,
+      },
+    ],
+    tokens: [
+      {
+        code: 'USDC_ARBITRUM',
+        symbol: 'USDC',
+        name: 'USD Coin',
+        logoUrl: null,
+        chainId: 42161,
+        chainName: 'Arbitrum',
+        address: USDC.toLowerCase(),
+      },
+    ],
+  })
+  vi.mocked(client.getOnrampQuotes).mockResolvedValue([
+    quote('TRANSAK', '93.93'),
+    quote('OTHER', '95'),
+  ])
+})
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+const button = () => screen.getByRole('button', { name: 'Continue' })
+
+it('shows the quote and enables Continue', async () => {
+  render(<OnrampForm {...props} tokens={[{ chainId: 42161, address: USDC }]} />)
+  await waitFor(() => expect(button()).toHaveProperty('disabled', false))
+  expect(screen.getByText('93.93')).toBeTruthy()
+  expect(screen.getByText('Transak')).toBeTruthy()
+})
+
+it('never falls back to a token that is not allowed', async () => {
+  render(<OnrampForm {...props} tokens={[{ chainId: 8453, address: USDC }]} />)
+  await screen.findByText('Not available in this country.')
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  expect(client.getOnrampQuotes).not.toHaveBeenCalled()
+  expect(button()).toHaveProperty('disabled', true)
+})
+
+it('understands a decimal comma', async () => {
+  render(<OnrampForm {...props} />)
+  fireEvent.change(screen.getByLabelText('Amount'), {
+    target: { value: '100,50' },
+  })
+  await waitFor(() =>
+    expect(client.getOnrampQuotes).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fiatAmount: 100.5 }),
+    ),
+  )
+})
+
+it('waits for an address before asking for a quote', async () => {
+  render(<OnrampForm {...props} walletAddress={undefined} />)
+  await screen.findByText('USDC on Arbitrum')
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  expect(client.getOnrampQuotes).not.toHaveBeenCalled()
+})
+
+it('opens the provider and keeps asking for the status', async () => {
+  vi.mocked(client.openOnramp).mockResolvedValue({
+    id: 'session',
+    url: 'https://provider.test/pay',
+  })
+  render(<OnrampForm {...props} />)
+  await waitFor(() => expect(button()).toHaveProperty('disabled', false))
+  button().click()
+  await screen.findByText('Finish your purchase in the other tab.')
+  expect(client.openOnramp).toHaveBeenCalledWith(
+    expect.objectContaining({ provider: 'TRANSAK' }),
+  )
+})
