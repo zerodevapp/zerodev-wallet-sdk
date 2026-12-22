@@ -45,7 +45,7 @@ jobs:
       - name: Build packages
         run: pnpm build
 
-      # Only the five publishable packages (skips react-kit / native-kit / apps).
+      # Only these six publishable packages (skips react-kit / native-kit / apps).
       - name: Publish previews
         run: >
           pnpm dlx pkg-pr-new publish --pnpm
@@ -54,3 +54,4 @@ jobs:
           './packages/react-ui'
           './packages/wallet-react-ui'
           './packages/data'
+          './packages/onramp-react-ui'
