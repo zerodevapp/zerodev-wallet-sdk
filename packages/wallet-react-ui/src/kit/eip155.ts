@@ -8,7 +8,7 @@ import {
   disconnect as wagmiDisconnect,
   reconnect as wagmiReconnect,
 } from '@wagmi/core'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { type Connector, useAccount, useConnectors } from 'wagmi'
 import { useStore } from 'zustand'
 import { useWalletInfo } from '../auth/hooks/useWalletInfo.js'
@@ -153,21 +153,55 @@ export function useEip155Adapter(ctx: AdapterContext): KitAdapter<'eip155'> {
     (evm.status === 'connecting' && evm.address !== undefined)
   // With nothing connected, that preload is still `connecting` to wagmi
   // until a scan or the proposal's expiry, minutes after the sheet closed
-  // (a Solana-only login closes it too). Once the sheet is closed, with no
-  // connect of the kit's own or of a sign-up wallet row pending
-  // (`evmConnects`), a pending preload is the only thing wagmi can be
-  // waiting on, and nobody asked for it: disconnected. Open, the sheet may
-  // be showing that QR, and wagmi's word stands. `authenticated` is closed
-  // too: the flow's terminal step renders nothing. A connect the host
-  // starts on wagmi directly beside a stale preload reads as disconnected
-  // until it settles.
+  // (a Solana-only login closes it too), and nothing can end it sooner: the
+  // provider's pairing abort is a no-op and the proposal settles on expiry
+  // or a wallet's answer only. Once the sheet is closed, with no connect
+  // the kit started still open (`evmConnects`) and none seen starting
+  // elsewhere (`evmConnectObserved`), a pending preload is the only thing
+  // wagmi can be waiting on, and nobody asked for it: disconnected. Open,
+  // the sheet may be showing that QR, and wagmi's word stands.
+  // `authenticated` is closed too: the flow's terminal step renders
+  // nothing.
   const preloadOnly = useStore(
     store,
     (s) =>
       s.evmPairingPreloads > 0 &&
       (s.auth.step === null || s.auth.step === 'authenticated') &&
-      s.evmConnects === 0,
+      s.evmConnects === 0 &&
+      !s.evmConnectObserved,
   )
+  // wagmi keeps one status for every connector and no list of the connects
+  // pending; it does announce each one's start, on its connector, as a
+  // `connecting` message, and an end only as the status moving on. So a
+  // connect the kit did not start (the host calling wagmi's `connect` on a
+  // wallet of its own, beside a stale preload) is noted when it starts and
+  // forgotten once the status leaves `connecting`. The preload's own start
+  // is left out: it arrives on the WalletConnect connector while a preload
+  // is pending.
+  useEffect(() => {
+    const listeners = connectors.map((connector) => {
+      const onMessage = ({ type }: { type: string }) => {
+        if (type !== 'connecting') return
+        const state = store.getState()
+        if (isZeroDevWalletConnect(connector) && state.evmPairingPreloads > 0)
+          return
+        state.setEvmConnectObserved(true)
+      }
+      connector.emitter.on('message', onMessage)
+      return () => connector.emitter.off('message', onMessage)
+    })
+    const unsubscribe = config.subscribe(
+      (s) => s.status,
+      (status) => {
+        if (status !== 'connecting')
+          store.getState().setEvmConnectObserved(false)
+      },
+    )
+    return () => {
+      for (const off of listeners) off()
+      unsubscribe()
+    }
+  }, [connectors, config, store])
   const status: KitAccountStatus = connected
     ? 'connected'
     : evm.status === 'connecting' && preloadOnly

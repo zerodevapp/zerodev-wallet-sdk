@@ -298,7 +298,10 @@ const handle = useSolanaWallet()              // signing: signMessage, signTrans
 - `eip155.status` is wagmi's, except that the WalletConnect pairing the
   sign-up sheet preloads (so a QR is ready) does not count once the sheet is
   closed: wagmi keeps that connect `connecting` until the proposal expires,
-  the kit reads it as `disconnected`.
+  the kit reads it as `disconnected`. A connect that is open beside it still
+  reads `connecting`: one the kit started (its own `connect`, the kit
+  connector's, a sign-up wallet row's) for as long as it runs, and one the
+  host started on wagmi directly until wagmi's status moves on.
 - `useWalletInfo('solana')` names the connected Solana wallet with its
   `source`: `wallet-standard` for an installed wallet, `walletconnect` for a
   session.
