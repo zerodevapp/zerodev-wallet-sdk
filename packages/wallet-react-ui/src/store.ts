@@ -29,13 +29,21 @@ export type State = {
   evmPairingPreloads: number
   beginEvmPairingPreload: () => void
   endEvmPairingPreload: () => void
-  /** EVM connects somebody asked for and that are still open: the kit's
-   * own (`useZeroDevWalletKit`'s `connect`) and a sign-up wallet row's
-   * (`WalletConnecting`), so the adapter keeps reporting `connecting` for
-   * them while a preload is pending beside them. */
+  /** EVM connects the kit started and that are still open: its own
+   * (`useZeroDevWalletKit`'s `connect`), a sign-up wallet row's
+   * (`WalletConnecting`) and the kit connector's (`zeroDevWallet`, the
+   * sign-up flow it opens included), so the adapter keeps reporting
+   * `connecting` for them while a preload is pending beside them. */
   evmConnects: number
   beginEvmConnect: () => void
   endEvmConnect: () => void
+  /** A connect the kit did not start, seen starting: the host calling
+   * wagmi's `connect` on a wallet of its own. wagmi announces a connect's
+   * start on the connector (a `connecting` message) but never its end, so
+   * this holds until wagmi's status leaves `connecting`, which is where
+   * every connect ends. See `useEip155Adapter`. */
+  evmConnectObserved: boolean
+  setEvmConnectObserved: (observed: boolean) => void
   addPendingRequest: (request: PendingRequest) => void
   removePendingRequest: (id: string) => void
   clearPendingRequests: () => void
@@ -61,6 +69,15 @@ export const createStore = () =>
         set((state) => ({ evmConnects: state.evmConnects + 1 })),
       endEvmConnect: () =>
         set((state) => ({ evmConnects: state.evmConnects - 1 })),
+      evmConnectObserved: false,
+      // Every mounted kit hook reports the same start and the same end;
+      // only the first write changes anything.
+      setEvmConnectObserved: (observed) =>
+        set((state) =>
+          state.evmConnectObserved === observed
+            ? state
+            : { evmConnectObserved: observed },
+        ),
       addPendingRequest: (request) =>
         set((state) => ({
           pendingRequests: [...state.pendingRequests, request],
