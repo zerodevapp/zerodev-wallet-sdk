@@ -89,12 +89,54 @@ export function savePastDeposits(deposits: MockDeposit[]): void {
   }
 }
 
+/** What the demo pretends happened to the purchase in the other tab. */
+let purchase: 'pending' | 'completed' | null = null
+let onBought: ((transactionHash: string) => void) | null = null
+
+/** Called once a purchase, real or pretended, has reached the routing address. */
+export function onPurchaseCompleted(
+  listener: ((transactionHash: string) => void) | null,
+): void {
+  onBought = listener
+}
+
+/** Plays a paid purchase without going through the provider. */
+export function simulatePurchase(): void {
+  purchase = 'pending'
+  setTimeout(() => {
+    purchase = 'completed'
+  }, 5000)
+}
+
 export function installMockFetch(): void {
   if (typeof window === 'undefined' || nativeFetch) return
   nativeFetch = window.fetch.bind(window)
   window.fetch = async (input, init) => {
     const body = typeof init?.body === 'string' ? init.body : ''
     const passthrough = nativeFetch as typeof globalThis.fetch
+    const url = String(input instanceof Request ? input.url : input)
+    if (url.includes('/v1/onramp/sessions/')) {
+      if (purchase === 'pending') {
+        return Response.json({ status: purchase, transaction: null })
+      }
+      const response = purchase
+        ? Response.json({
+            status: purchase,
+            transaction: { transactionHash: randomHash() },
+          })
+        : await passthrough(input, init)
+      purchase = null
+      // The sandbox pays out on a testnet that SRA does not watch, so the demo
+      // plays the deposit that a real purchase would cause.
+      const session = await response
+        .clone()
+        .json()
+        .catch(() => null)
+      if (session?.status === 'completed' && session.transaction) {
+        onBought?.(session.transaction.transactionHash)
+      }
+      return response
+    }
 
     if (body.includes(STATUS_METHOD)) {
       if (errorMode === 'polling-failed') {
@@ -206,12 +248,14 @@ export type MockSimulationParams = {
   feeAmount: string
   destChainId: number
   outputToken: string
+  /** Defaults to a random one. */
+  depositHash?: string | undefined
 }
 
 /** A single simulation shares one deposit hash across stages so the widget
  * keeps tracking the same row while bridge/execution fields fill in. */
 export function createSimulation(params: MockSimulationParams) {
-  const depositHash = randomHash()
+  const depositHash = params.depositHash ?? randomHash()
   const bridgeHash = randomHash()
   const execHash = randomHash()
 

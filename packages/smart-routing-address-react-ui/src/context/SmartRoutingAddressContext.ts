@@ -8,6 +8,8 @@ import type {
 
 export type SmartRoutingAddressContextValue = {
   config: SmartRoutingAddressConfig
+  /** Change the destination chain. Creates a new address. */
+  setTargetChainId: (chainId: number) => void
   addressState: AddressState
   /** Recipient of the active (or last requested) smart routing address */
   recipient?: Address | undefined

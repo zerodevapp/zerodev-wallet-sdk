@@ -1,6 +1,13 @@
 import type { CreateSmartRoutingAddressParams } from '@zerodev/smart-routing-address'
 import { createSmartRoutingAddress } from '@zerodev/smart-routing-address'
-import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type { Address } from 'viem'
 import type {
   ActiveRoute,
@@ -26,9 +33,19 @@ export type SmartRoutingAddressProviderProps = {
  * itself is rendered inline by the consumer, not by this provider.
  */
 export function SmartRoutingAddressProvider({
-  config,
+  config: hostConfig,
   children,
 }: SmartRoutingAddressProviderProps) {
+  // The user can pick another destination chain; the config is the default.
+  const [targetChainId, setTargetChainId] = useState(hostConfig.targetChainId)
+  useEffect(
+    () => setTargetChainId(hostConfig.targetChainId),
+    [hostConfig.targetChainId],
+  )
+  const config = useMemo(
+    () => ({ ...hostConfig, targetChainId }),
+    [hostConfig, targetChainId],
+  )
   const [addressState, setAddressState] = useState<AddressState>({
     status: 'idle',
   })
@@ -127,6 +144,7 @@ export function SmartRoutingAddressProvider({
   const value = useMemo(
     () => ({
       config,
+      setTargetChainId,
       addressState,
       recipient,
       getOrCreateAddress,

@@ -56,6 +56,7 @@
     "web3"
   ],
   "dependencies": {
+    "@zerodev/onramp-react-ui": "workspace:*",
     "@zerodev/react-ui": "workspace:*",
     "@zerodev/smart-routing-address": "^1.0.3",
     "uqr": "^0.1.2",
