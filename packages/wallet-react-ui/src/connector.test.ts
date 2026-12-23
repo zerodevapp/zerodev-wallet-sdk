@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ZeroDevKitConnectorParams } from './connector'
 import { zeroDevWallet } from './connector'
+import { solanaAdapter } from './kit/solana'
 import { solanaDevnet } from './solana/networks'
 import type { createStore } from './store'
 import { version } from './version.js'
@@ -85,11 +86,16 @@ function createKitConnector(
 
 describe('connector', () => {
   describe('Solana networks', () => {
-    it('keeps `solana` for the kit store and off the base connector params', () => {
+    it('keeps `adapters` for the kit store and off the base connector params', () => {
       const connector = createKitConnector({
-        solana: { networks: [solanaDevnet], defaultChain: 'solana:devnet' },
+        adapters: [
+          solanaAdapter({
+            networks: [solanaDevnet],
+            defaultChain: 'solana:devnet',
+          }),
+        ],
       })
-      expect(baseParams.last).not.toHaveProperty('solana')
+      expect(baseParams.last).not.toHaveProperty('adapters')
       const { solana } = connector.getKitStore().getState()
       expect(solana.chain).toBe('solana:devnet')
       expect(solana.networks).toEqual([solanaDevnet])
@@ -104,7 +110,12 @@ describe('connector', () => {
         zeroDevWallet({
           projectId: 'test',
           chains: [],
-          solana: { networks: [solanaDevnet], defaultChain: 'solana:mainnet' },
+          adapters: [
+            solanaAdapter({
+              networks: [solanaDevnet],
+              defaultChain: 'solana:mainnet',
+            }),
+          ],
         }),
       ).toThrow(
         '`solana.defaultChain` solana:mainnet is not in `solana.networks`',

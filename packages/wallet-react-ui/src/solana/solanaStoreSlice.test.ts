@@ -4,6 +4,7 @@
 import type { WalletAccount } from '@wallet-standard/base'
 import type { StandardEventsChangeProperties } from '@wallet-standard/features'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { solanaAdapter } from '../kit/solana'
 import { createStore } from '../store'
 import { solanaDevnet, solanaMainnet } from './networks'
 import type { SolanaStandardWallet } from './types'
@@ -104,14 +105,16 @@ describe('solana store slice', () => {
 
   it('takes the declared networks and default chain', () => {
     const own = createStore({
-      solana: { networks: [solanaDevnet, solanaMainnet] },
+      adapters: [solanaAdapter({ networks: [solanaDevnet, solanaMainnet] })],
     })
     expect(own.getState().solana.chain).toBe('solana:devnet')
     const chosen = createStore({
-      solana: {
-        networks: [solanaDevnet, solanaMainnet],
-        defaultChain: 'solana:mainnet',
-      },
+      adapters: [
+        solanaAdapter({
+          networks: [solanaDevnet, solanaMainnet],
+          defaultChain: 'solana:mainnet',
+        }),
+      ],
     })
     expect(chosen.getState().solana.chain).toBe('solana:mainnet')
   })

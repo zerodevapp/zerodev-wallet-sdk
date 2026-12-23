@@ -111,7 +111,7 @@ describe('useAdapter', () => {
     const { result } = renderHook(() =>
       useAdapter(definition, c, { restore: true }),
     )
-    expect(restore).toHaveBeenLastCalledWith(true)
+    expect(restore).toHaveBeenLastCalledWith(c, true)
     expect(result.current.status).toBe('reconnecting')
     expect(result.current.isReconnecting).toBe(true)
     act(() => c.store.getState().solana.settleRestore())
@@ -124,7 +124,7 @@ describe('useAdapter', () => {
     const { result } = renderHook(() =>
       useAdapter(definition, c, { restore: false }),
     )
-    expect(restore).toHaveBeenLastCalledWith(false)
+    expect(restore).toHaveBeenLastCalledWith(c, false)
     expect(result.current.status).toBe('disconnected')
   })
 

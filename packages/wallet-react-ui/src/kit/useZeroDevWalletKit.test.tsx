@@ -681,6 +681,34 @@ describe('useZeroDevWalletKit', () => {
     })
   })
 
+  describe('registered adapters', () => {
+    it('has no Solana adapter when none is registered, and says so for the namespaced view', async () => {
+      store = createStore({ adapters: [] })
+      const { result } = render()
+      expect(result.current.eip155.status).toBe('disconnected')
+      expect(result.current.solana).toBeUndefined()
+      expect(result.current.isConnected).toBe(false)
+      expect(() =>
+        renderHook(() =>
+          useZeroDevWalletKit({ namespace: 'solana', reconnectOnMount: false }),
+        ),
+      ).toThrow('No adapter is registered for the solana namespace')
+      await expect(
+        result.current.connect({ namespace: 'solana' }),
+      ).rejects.toThrow('No adapter is registered for the solana namespace')
+    })
+
+    it('disconnects without a Solana adapter', async () => {
+      store = createStore({ adapters: [] })
+      connectEvm(metamask)
+      const { result } = render()
+      await act(async () => {
+        await result.current.disconnect()
+      })
+      expect(core.disconnect).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('Solana signing', () => {
     /** A wallet whose features relay, as Phantom's do, with the account
      * declaring the given subset of them. */

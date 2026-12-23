@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { solanaAdapter } from './kit/solana'
 import { createStore } from './store'
 import type { PendingRequest } from './types'
 
@@ -114,6 +115,70 @@ describe('store', () => {
 
     expect(store1.getState().pendingRequests).toEqual([request])
     expect(store2.getState().pendingRequests).toEqual([])
+  })
+
+  describe('adapters', () => {
+    it('registers the Solana adapter by default and composes its slice', () => {
+      const store = createStore()
+      expect(
+        store.getState().adapters.map((p) => p.definition.namespace),
+      ).toEqual(['solana'])
+      expect(store.getState().solana.status).toBe('disconnected')
+    })
+
+    it('composes only the registered adapters, in order', () => {
+      const none = createStore({ adapters: [] })
+      expect(none.getState().adapters).toEqual([])
+      expect('solana' in none.getState()).toBe(false)
+    })
+
+    it('refuses a namespace registered twice, and the eip155 namespace', () => {
+      expect(() =>
+        createStore({ adapters: [solanaAdapter(), solanaAdapter()] }),
+      ).toThrow('the solana namespace is registered twice')
+      const solana = solanaAdapter()
+      // A copy: the definition object is shared by every solanaAdapter().
+      const evm = {
+        ...solana,
+        definition: { ...solana.definition, namespace: 'eip155' as const },
+      }
+      expect(() => createStore({ adapters: [evm] })).toThrow(
+        "the eip155 namespace is wagmi's",
+      )
+    })
+
+    it('refuses a plugin whose slice is not exactly its namespace key', () => {
+      const none = { ...solanaAdapter(), createSlice: () => ({}) }
+      expect(() => createStore({ adapters: [none] })).toThrow(
+        "the solana adapter's createSlice must produce exactly one key, its namespace, but produced none",
+      )
+      const extra = {
+        ...solanaAdapter(),
+        createSlice: () => ({ solana: {}, auth: { goToStep: null } }),
+      }
+      expect(() => createStore({ adapters: [extra] })).toThrow(
+        'but produced solana, auth',
+      )
+    })
+
+    it('refuses a namespace that is a core part of the store', () => {
+      const solana = solanaAdapter()
+      const auth = {
+        definition: { ...solana.definition, namespace: 'auth' as never },
+        createSlice: () => ({ auth: {} }),
+      }
+      expect(() => createStore({ adapters: [auth] })).toThrow(
+        'the auth namespace is a core part of the kit store',
+      )
+    })
+
+    it('keeps its own frozen copy of the registry', () => {
+      const list = [solanaAdapter()]
+      const store = createStore({ adapters: list })
+      list.pop()
+      expect(store.getState().adapters).toHaveLength(1)
+      expect(Object.isFrozen(store.getState().adapters)).toBe(true)
+    })
   })
 
   describe('auth slice', () => {

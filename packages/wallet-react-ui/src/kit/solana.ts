@@ -16,20 +16,29 @@ import {
 import { useSolanaAutoReconnect } from '../solana/hooks/useSolanaAutoReconnect.js'
 import { useSolanaWalletConnect } from '../solana/hooks/useSolanaWalletConnect.js'
 import { useSolanaWallets } from '../solana/hooks/useSolanaWallets.js'
+import {
+  resolveSolanaNetworks,
+  type SolanaNetworksConfig,
+} from '../solana/networks.js'
 import { buildSolanaSigning } from '../solana/signing.js'
+import {
+  createSolanaStoreSlice,
+  type SolanaStoreSlice,
+} from '../solana/solanaStoreSlice.js'
 import type { SolanaConnection, SolanaStandardWallet } from '../solana/types.js'
 import { solanaWalletInfo } from '../solana/walletInfo.js'
-import { type KitAdapterDefinition, useAdapter } from './adapter.js'
+import {
+  createAdapterPlugin,
+  type KitAdapterDefinition,
+  type KitAdapterPlugin,
+} from './adapter.js'
 import {
   type AdapterContext,
   endCompletedAuthFlow,
+  type KitStore,
   kitConnectorOf,
 } from './shared.js'
-import type {
-  KitAdapter,
-  KitConnectParams,
-  SolanaAdapterMembers,
-} from './types.js'
+import type { KitConnectParams, SolanaAdapterMembers } from './types.js'
 
 /**
  * Open the kit's sign-up flow and wait for it to connect a Solana wallet.
@@ -151,25 +160,40 @@ function useSolanaMembers(
   )
 }
 
-/** The Solana namespace, as the kit composes it. */
-export const solanaAdapter: KitAdapterDefinition<'solana', SolanaConnection> = {
+/** The Solana namespace's definition; `solanaAdapter()` registers it. */
+export const solanaDefinition: KitAdapterDefinition<
+  'solana',
+  SolanaConnection
+> = {
   namespace: 'solana',
   slice: (state) => state.solana,
-  useWallets: useSolanaWallets,
+  // The Solana hooks reach the store through `useKitStore` themselves, as
+  // the sign-up units that share them do.
+  useWallets: () => useSolanaWallets(),
   // Answered without loading the SDK: a second WalletConnect core is worth
   // starting only when a pairing or a restore needs it.
   useWalletConnect: () => useSolanaWalletConnect(false).enabled,
-  useRestore: useSolanaAutoReconnect,
+  useRestore: (_ctx, enabled) => useSolanaAutoReconnect(enabled),
   useMembers: useSolanaMembers,
   walletInfo: solanaWalletInfo,
   connect: connectSolana,
   disconnect: disconnectSolana,
 }
 
-/** The Solana side as the host reads it; see `useAdapter`. */
-export function useSolanaAdapter(
-  ctx: AdapterContext,
-  options: { restore: boolean },
-): KitAdapter<'solana'> {
-  return useAdapter(solanaAdapter, ctx, options)
+/**
+ * The Solana adapter, for `zeroDevWallet({ adapters })`. Registered by
+ * default; pass it yourself to declare the clusters the app runs on and the
+ * one signing targets (`networks`, `defaultChain`), validated here at
+ * config time. Omitted config: mainnet and devnet, mainnet current.
+ */
+export function solanaAdapter(config?: SolanaNetworksConfig): KitAdapterPlugin {
+  const networks = resolveSolanaNetworks(config)
+  return createAdapterPlugin(solanaDefinition, createSolanaStoreSlice(networks))
+}
+
+/** The Solana connection, or null, whether or not the Solana adapter is
+ * registered: for the EVM side's pairing rules, which must not assume it. */
+export function solanaConnectionOf(store: KitStore): SolanaConnection | null {
+  const state = store.getState() as Partial<SolanaStoreSlice>
+  return state.solana?.connection ?? null
 }
