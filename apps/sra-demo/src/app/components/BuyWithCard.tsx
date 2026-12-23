@@ -96,12 +96,18 @@ function CheckoutOverlay({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => dialog.current?.showModal(), [])
-  // Sent by /meld-return when the provider is done.
+  const [src, setSrc] = useState(url)
+  // Sent by /meld-return when the provider is done: show the purchase's status.
   useEffect(() => {
     const channel = new BroadcastChannel('meld-return')
-    channel.onmessage = () => dialog.current?.close()
+    channel.onmessage = ({ data: sessionId }: MessageEvent<string>) => {
+      const status = new URL(url)
+      status.searchParams.set('page', 'transaction')
+      status.searchParams.set('externalSessionId', sessionId)
+      setSrc(status.href)
+    }
     return () => channel.close()
-  }, [])
+  }, [url])
 
   // Outside the widget, whose styles reset all margins and paddings.
   return createPortal(
@@ -124,7 +130,7 @@ function CheckoutOverlay({
       {/* Size and permissions from Meld's iframe guide. */}
       <iframe
         title="Meld Checkout"
-        src={url}
+        src={src}
         allow="camera; microphone; payment"
         className="h-[790px] max-h-[calc(100dvh-6rem)] w-[450px] max-w-full"
       />
