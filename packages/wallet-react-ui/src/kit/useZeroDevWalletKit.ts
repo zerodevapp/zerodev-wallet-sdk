@@ -15,8 +15,10 @@ import type {
 
 /**
  * The host-facing view of the kit. Every namespace is an adapter with the
- * same members (`status`, `address`, `wallets`, `connect`, `disconnect`, …)
- * and its own implementation behind them (`eip155.ts`, `solana.ts`). Pick
+ * same core members (`status`, `address`, `wallets`, `connect`,
+ * `disconnect`, …) and its own implementation behind them: EVM is wagmi
+ * read directly (`eip155.ts`), Solana is a definition written to the chain
+ * adapter contract (`adapter.ts`, `solana.ts`). Pick
  * one with `namespace`, or omit it for all of them side by side plus the
  * cross-namespace `connect({ namespace, … })` and `disconnect({ namespace? })`.
  *
