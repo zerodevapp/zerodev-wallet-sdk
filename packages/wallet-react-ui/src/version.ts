@@ -1,2 +1,2 @@
 // Synced from package.json by scripts/sync-version.mjs in changeset:version.
-export const version = '0.2.2'
+export const version = '0.3.0'
