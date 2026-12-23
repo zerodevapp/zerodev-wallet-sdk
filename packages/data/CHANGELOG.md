@@ -1,5 +1,11 @@
 # @zerodev/wallet-data
 
+## 0.3.0
+
+### Minor Changes
+
+- d781f0b: feat: `baseUrl` is optional and defaults to the hosted Data API, exported as `DEFAULT_DATA_API_URL`. `useTransactionHistory()` and `getTransactionHistory(config)` work with no parameters.
+
 ## 0.2.0
 
 ### Minor Changes

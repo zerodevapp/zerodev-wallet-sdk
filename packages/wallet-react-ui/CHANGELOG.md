@@ -1,5 +1,16 @@
 # @zerodev/wallet-react-ui
 
+## 0.3.0
+
+### Minor Changes
+
+- d781f0b: feat: `TxHistory` works without a Data API URL. `dataApi` and `dataApi.baseUrl` are optional, so `<TxHistory />` shows mainnet history and `<TxHistory dataApi={{ environment: 'testnet' }} />` shows testnet history.
+
+### Patch Changes
+
+- Updated dependencies [d781f0b]
+  - @zerodev/wallet-data@0.3.0
+
 ## 0.2.2
 
 ### Patch Changes
