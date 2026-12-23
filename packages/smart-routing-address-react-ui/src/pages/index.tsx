@@ -27,11 +27,13 @@ function renderStep(
     onViewPastDeposits,
     onSelectDeposit,
     selectedDeposit,
+    fundingAction,
   }: {
     onQrClick?: (() => void) | undefined
     onViewPastDeposits?: (() => void) | undefined
     onSelectDeposit?: ((deposit: DepositedToken) => void) | undefined
     selectedDeposit?: DepositedToken | undefined
+    fundingAction?: ReactNode
   },
 ): ReactNode {
   switch (step) {
@@ -41,6 +43,7 @@ function renderStep(
           {...(onQrClick && { onQrClick })}
           {...(onViewPastDeposits && { onViewPastDeposits })}
           {...(onSelectDeposit && { onSelectDeposit })}
+          fundingAction={fundingAction}
         />
       )
     case 'past':
@@ -72,6 +75,9 @@ export interface SmartRoutingAddressProps {
   onClose: () => void
   className?: string
   size?: 'sm' | 'md' | 'lg'
+  /** Another way to fund the address, such as a "Buy with card" button.
+   * Shown below the copy button once the address exists. */
+  fundingAction?: ReactNode
 }
 
 export function SmartRoutingAddress({
@@ -79,6 +85,7 @@ export function SmartRoutingAddress({
   onClose,
   className,
   size,
+  fundingAction,
 }: SmartRoutingAddressProps) {
   const { addressState, getOrCreateAddress } = useSmartRoutingAddressContext()
   const [qrOpen, setQrOpen] = useState(false)
@@ -147,6 +154,7 @@ export function SmartRoutingAddress({
           setStep('transaction')
         },
         selectedDeposit,
+        fundingAction,
       })}
       {/* QrSheet renders itself via `useScreenOverlayContainer()` + portal, so
         it stays inside the card frame while composing at this level rather

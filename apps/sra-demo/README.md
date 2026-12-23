@@ -48,6 +48,27 @@ cp .env.example .env
 NEXT_PUBLIC_ZERODEV_PROJECT_ID=
 ```
 
+### Buy with card (optional)
+
+In Simulated mode, "Buy with card" opens [Meld Checkout](https://docs.meld.io/docs/stablecoins/meld-checkout-integration/meld-checkout-guide)
+for the token and chain selected in the widget. It always uses Meld's sandbox.
+
+1. Get the sandbox keys from the Meld dashboard, under Developer → API Keys.
+   The public key is called "Public Crypto Widget".
+2. Add them to `.env.local`:
+
+   ```
+   MELD_PUBLIC_KEY=
+   MELD_SECRET_KEY=
+   ```
+
+3. Click "Buy with card" and pay with Meld's
+   [test cards](https://docs.meld.io/docs/stablecoins/sandbox-guide/test).
+
+Sandbox purchases deliver test tokens on a testnet, which the widget does not
+watch. To show the deposit arriving, click "Simulate card purchase" in the
+simulated wallet.
+
 ## Running the Application
 
 1. Start the development server:
