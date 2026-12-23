@@ -9,10 +9,10 @@ import {
   loadPastDeposits,
   type MockErrorMode,
   type MockStage,
-  onPurchaseCompleted,
   savePastDeposits,
   setMockDeposits,
   simulatePurchase,
+  watchPurchase,
 } from '../mock'
 import { MockControls } from './MockControls'
 
@@ -67,6 +67,8 @@ export function MockPanel({
   const route = activeRoute ?? FALLBACK
   const [sim, setSim] = useState<'idle' | MockStage>('idle')
   const [pasted, setPasted] = useState('')
+  // When the widget last saw its purchase unpaid, 0 when there is none.
+  const [unpaidAt, setUnpaidAt] = useState(0)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
 
   const clearTimers = useCallback(() => {
@@ -134,9 +136,21 @@ export function MockPanel({
   )
 
   useEffect(() => {
-    onPurchaseCompleted(simulate)
-    return () => onPurchaseCompleted(null)
+    watchPurchase((status, transactionHash) => {
+      setUnpaidAt(status === 'waiting' ? Date.now() : 0)
+      // The sandbox pays out on a testnet that SRA does not watch, so the demo
+      // plays the deposit that a real purchase would cause.
+      if (status === 'completed' && transactionHash) simulate(transactionHash)
+    })
+    return () => watchPurchase(null)
   }, [simulate])
+
+  // The widget asks every 3 seconds, and stops when the user starts over.
+  useEffect(() => {
+    if (!unpaidAt) return
+    const timer = setTimeout(() => setUnpaidAt(0), 5000)
+    return () => clearTimeout(timer)
+  }, [unpaidAt])
 
   const hint = !address
     ? 'Generating your deposit address…'
@@ -173,8 +187,12 @@ export function MockPanel({
           </span>
           <button
             type="button"
-            onClick={simulatePurchase}
-            className="cursor-pointer self-start rounded-xl border border-border-warm bg-white px-4 py-2.5 text-sm font-semibold text-ink"
+            onClick={() => {
+              simulatePurchase()
+              setUnpaidAt(0)
+            }}
+            disabled={!unpaidAt}
+            className="cursor-pointer self-start rounded-xl border border-border-warm bg-white px-4 py-2.5 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-45"
           >
             Pretend the card payment went through
           </button>

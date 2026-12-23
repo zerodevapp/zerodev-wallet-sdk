@@ -89,23 +89,20 @@ export function savePastDeposits(deposits: MockDeposit[]): void {
   }
 }
 
-/** What the demo pretends happened to the purchase in the other tab. */
-let purchase: 'pending' | 'completed' | null = null
-let onBought: ((transactionHash: string) => void) | null = null
+type PurchaseListener = (status: string, transactionHash?: string) => void
 
-/** Called once a purchase, real or pretended, has reached the routing address. */
-export function onPurchaseCompleted(
-  listener: ((transactionHash: string) => void) | null,
-): void {
-  onBought = listener
+/** When the user pretended to pay for the open purchase. */
+let paidAt: number | null = null
+let onPurchaseStatus: PurchaseListener | null = null
+
+/** Reports every status the widget receives for its open purchase. */
+export function watchPurchase(listener: PurchaseListener | null): void {
+  onPurchaseStatus = listener
 }
 
 /** Plays a paid purchase without going through the provider. */
 export function simulatePurchase(): void {
-  purchase = 'pending'
-  setTimeout(() => {
-    purchase = 'completed'
-  }, 5000)
+  paidAt = Date.now()
 }
 
 export function installMockFetch(): void {
@@ -115,25 +112,26 @@ export function installMockFetch(): void {
     const body = typeof init?.body === 'string' ? init.body : ''
     const passthrough = nativeFetch as typeof globalThis.fetch
     const url = String(input instanceof Request ? input.url : input)
+    // A new purchase starts unpaid.
+    if (url.endsWith('/v1/onramp/sessions')) paidAt = null
     if (url.includes('/v1/onramp/sessions/')) {
-      if (purchase === 'pending') {
-        return Response.json({ status: purchase, transaction: null })
-      }
-      const response = purchase
-        ? Response.json({
-            status: purchase,
-            transaction: { transactionHash: randomHash() },
-          })
-        : await passthrough(input, init)
-      purchase = null
-      // The sandbox pays out on a testnet that SRA does not watch, so the demo
-      // plays the deposit that a real purchase would cause.
+      const response = !paidAt
+        ? await passthrough(input, init)
+        : Date.now() - paidAt < 5000
+          ? Response.json({ status: 'pending', transaction: null })
+          : Response.json({
+              status: 'completed',
+              transaction: { transactionHash: randomHash() },
+            })
       const session = await response
         .clone()
         .json()
         .catch(() => null)
-      if (session?.status === 'completed' && session.transaction) {
-        onBought?.(session.transaction.transactionHash)
+      if (session?.status) {
+        onPurchaseStatus?.(
+          session.status,
+          session.transaction?.transactionHash ?? undefined,
+        )
       }
       return response
     }
@@ -194,6 +192,7 @@ export function uninstallMockFetch(): void {
   window.fetch = nativeFetch
   nativeFetch = null
   current = []
+  paidAt = null
   errorMode = 'none'
   sponsored = false
 }
