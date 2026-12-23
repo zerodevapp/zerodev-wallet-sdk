@@ -1,8 +1,4 @@
-import {
-  SOLANA_DEVNET_CHAIN,
-  SOLANA_MAINNET_CHAIN,
-  type SolanaChain,
-} from '@solana/wallet-standard-chains'
+import type { SolanaChain } from '@solana/wallet-standard-chains'
 import type {
   SolanaSignAndSendTransactionFeature,
   SolanaSignMessageFeature,
@@ -119,6 +115,32 @@ function accountsOf(session: SolanaWcSession | undefined): SessionAccount[] {
 
 const wallets = new WeakMap<SolanaWcProvider, SolanaStandardWallet>()
 const providersByWallet = new WeakMap<object, SolanaWcProvider>()
+/** What the next session proposal lists, per provider. Held outside the
+ * wallet so a later call can change it: the provider is cached per project
+ * id and the wallet per provider, but the host's declared networks are kit
+ * config, which a host that rebuilds its wagmi config can change without a
+ * reload. The proposal is read at connect time, so the latest declaration
+ * wins. */
+const proposals = new WeakMap<SolanaWcProvider, { chains: readonly string[] }>()
+
+export type SolanaWalletConnectWalletOptions = {
+  /** The CAIP-2 ids a session proposal lists: the host's declared networks
+   * (`walletConnectChainsOf`). Defaults to mainnet and devnet on the first
+   * call for a provider; given on a later call, replaces what the cached
+   * wallet proposes next. */
+  chains?: readonly string[] | undefined
+}
+
+/** The Wallet Standard chains behind a list of CAIP-2 ids, in order. */
+function standardChainsOf(caip2s: readonly string[]): SolanaChain[] {
+  return [
+    ...new Set(
+      caip2s
+        .map(caip2ToSolanaChain)
+        .filter((c): c is SolanaChain => c !== undefined),
+    ),
+  ]
+}
 
 /** The provider behind a WalletConnect wallet, for the pairing UI. */
 export function providerOfSolanaWalletConnectWallet(
@@ -134,12 +156,24 @@ export function providerOfSolanaWalletConnectWallet(
  * `standard:connect` returns the session's accounts, or opens a pairing
  * (the provider emits `display_uri` for the QR) when there is none;
  * `solana:*` signing features relay to the wallet as `solana_*` JSON-RPC.
+ * The wallet is cached per provider; `options.chains` on a later call
+ * updates what it proposes next.
  */
 export function getSolanaWalletConnectWallet(
   provider: SolanaWcProvider,
+  options: SolanaWalletConnectWalletOptions = {},
 ): SolanaStandardWallet {
   const existing = wallets.get(provider)
-  if (existing) return existing
+  if (existing) {
+    if (options.chains) proposals.set(provider, { chains: [...options.chains] })
+    return existing
+  }
+  const proposal = {
+    chains: [...(options.chains ?? SOLANA_WALLETCONNECT_CHAINS)],
+  }
+  proposals.set(provider, proposal)
+  const proposalChains = () =>
+    proposals.get(provider)?.chains ?? proposal.chains
 
   /** One `solana_*` request for `account`, on the approved id of `chain`
    * (the account's first chain when none is given). */
@@ -215,6 +249,10 @@ export function getSolanaWalletConnectWallet(
     watching = true
     provider.on('session_update', emitAccounts)
     provider.on('accountsChanged', emitAccounts)
+    // A wallet that moves to another cluster re-announces its accounts; the
+    // session says which chains each is approved on, so the connection's
+    // chain list follows. The app's own chain (`kit.solana.chain`) does not.
+    provider.on('chainChanged', emitAccounts)
     provider.on('session_delete', emitGone)
     provider.on('disconnect', emitGone)
   }
@@ -235,7 +273,7 @@ export function getSolanaWalletConnectWallet(
           await provider.connect({
             optionalNamespaces: {
               solana: {
-                chains: [...SOLANA_WALLETCONNECT_CHAINS],
+                chains: [...proposalChains()],
                 methods: [...SOLANA_WALLETCONNECT_METHODS],
                 events: [...SOLANA_WALLETCONNECT_EVENTS],
               },
@@ -384,7 +422,9 @@ export function getSolanaWalletConnectWallet(
       return (provider.session?.peer.metadata.icons?.[0] ??
         walletConnectLogo) as WalletIcon
     },
-    chains: [SOLANA_MAINNET_CHAIN, SOLANA_DEVNET_CHAIN],
+    get chains() {
+      return standardChainsOf(proposalChains())
+    },
     get accounts() {
       return accountsOf(provider.session)
     },
