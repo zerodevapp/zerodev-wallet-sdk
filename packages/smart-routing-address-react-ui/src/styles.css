@@ -21,6 +21,7 @@
 /* Scan both packages' sources so the built CSS serves apps with one stylesheet. */
 @source "./";
 @source "../../react-ui/src";
+@source "../../onramp-react-ui/src";
 
 :root { --zd-density: 1; }
 

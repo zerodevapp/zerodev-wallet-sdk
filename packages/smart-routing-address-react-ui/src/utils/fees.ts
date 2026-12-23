@@ -1,7 +1,7 @@
 import type { TOKEN_TYPE } from '@zerodev/smart-routing-address'
 import { SUPPORTED_TOKENS } from '@zerodev/smart-routing-address'
 import type { Address } from 'viem'
-import { isAddressEqual, zeroAddress } from 'viem'
+import { formatUnits, isAddressEqual, zeroAddress } from 'viem'
 import type { EstimatedFee, EstimatedFeeData } from '../types'
 
 /**
@@ -48,4 +48,14 @@ export function findFeeData(
   const token = resolveTokenAddress(tokenType, chainId)
   if (!token) return null
   return findFeeDataByToken(estimatedFees, chainId, token)
+}
+
+/** What SRA takes from the deposit, in base units. Nothing when the app sponsors it. */
+export function chargedFee(fee: EstimatedFeeData): bigint {
+  return fee.isSponsored ? 0n : BigInt(fee.fee)
+}
+
+/** The same as a decimal, to compare chains whose tokens differ in decimals. */
+export function decimalFee(fee: EstimatedFeeData): number {
+  return Number(formatUnits(chargedFee(fee), fee.decimal))
 }

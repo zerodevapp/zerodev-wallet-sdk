@@ -10,6 +10,8 @@ export type UseSmartRoutingAddressResult = {
    * it (e.g. to drive a companion send panel), they don't set it.
    */
   activeRoute: ActiveRoute | null
+  /** The destination chain the user picked. */
+  targetChainId: number
 }
 
 /**
@@ -20,6 +22,6 @@ export type UseSmartRoutingAddressResult = {
  * UI — for that, use `@zerodev/smart-routing-address` directly.
  */
 export function useSmartRoutingAddress(): UseSmartRoutingAddressResult {
-  const { addressState, activeRoute } = useSmartRoutingAddressContext()
-  return { addressState, activeRoute }
+  const { addressState, activeRoute, config } = useSmartRoutingAddressContext()
+  return { addressState, activeRoute, targetChainId: config.targetChainId }
 }

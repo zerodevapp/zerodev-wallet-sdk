@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 8004",
-    "hot-dev": "trap 'kill 0' SIGINT; pnpm --filter @zerodev/react-ui exec vite build --watch & pnpm --filter @zerodev/smart-routing-address-react-ui exec vite build --watch & (sleep 2 && open http://localhost:8004) & pnpm --filter @zerodev/sra-demo dev",
+    "hot-dev": "trap 'kill 0' SIGINT; pnpm --filter @zerodev/react-ui exec vite build --watch & pnpm --filter @zerodev/onramp-react-ui exec vite build --watch & pnpm --filter @zerodev/smart-routing-address-react-ui exec vite build --watch & (sleep 2 && open http://localhost:8004) & pnpm --filter @zerodev/sra-demo dev",
     "build": "next build",
     "start": "next start -p 8004"
   },

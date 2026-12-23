@@ -744,6 +744,9 @@ importers:
 
   packages/smart-routing-address-react-ui:
     dependencies:
+      '@zerodev/onramp-react-ui':
+        specifier: workspace:*
+        version: link:../onramp-react-ui
       '@zerodev/react-ui':
         specifier: workspace:*
         version: link:../react-ui

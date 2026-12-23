@@ -11,6 +11,8 @@ import {
   type MockStage,
   savePastDeposits,
   setMockDeposits,
+  simulatePurchase,
+  watchPurchase,
 } from '../mock'
 import { MockControls } from './MockControls'
 
@@ -41,7 +43,6 @@ const DOT_COLOR: Record<'idle' | MockStage, string> = {
 }
 
 export function MockPanel({
-  destChainId,
   regenerate,
   mockErrorMode,
   setMockErrorMode,
@@ -50,7 +51,6 @@ export function MockPanel({
   controlsOpen,
   setControlsOpen,
 }: {
-  destChainId: number
   regenerate: () => void
   mockErrorMode: MockErrorMode
   setMockErrorMode: (mode: MockErrorMode) => void
@@ -59,10 +59,16 @@ export function MockPanel({
   controlsOpen: boolean
   setControlsOpen: (open: boolean) => void
 }) {
-  const { addressState, activeRoute } = useSmartRoutingAddress()
+  const {
+    addressState,
+    activeRoute,
+    targetChainId: destChainId,
+  } = useSmartRoutingAddress()
   const route = activeRoute ?? FALLBACK
   const [sim, setSim] = useState<'idle' | MockStage>('idle')
   const [pasted, setPasted] = useState('')
+  // When the widget last saw its purchase unpaid, 0 when there is none.
+  const [unpaidAt, setUnpaidAt] = useState(0)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
 
   const clearTimers = useCallback(() => {
@@ -91,39 +97,60 @@ export function MockPanel({
   const running = sim === 'pending' || sim === 'bridging'
   const amountLabel = `${AMOUNT_WHOLE} ${route.symbol}`
 
-  const simulate = useCallback(() => {
-    clearTimers()
-    const past = loadPastDeposits()
-    const params = {
-      sourceChainId: route.sourceChainId,
-      token: route.token,
-      amount: parseUnits(AMOUNT_WHOLE, route.decimals).toString(),
-      feeAmount: route.feeAmount,
-      destChainId,
-      // Simulation reuses the source token address on the destination side;
-      // the widget only cares that fields resolve, not that this is realistic
-      // for every chain.
-      outputToken: route.token,
-    }
-    const { snapshot } = createSimulation(params)
+  const simulate = useCallback(
+    (depositHash?: string) => {
+      clearTimers()
+      const past = loadPastDeposits()
+      const params = {
+        sourceChainId: route.sourceChainId,
+        token: route.token,
+        amount: parseUnits(AMOUNT_WHOLE, route.decimals).toString(),
+        feeAmount: route.feeAmount,
+        destChainId,
+        // Simulation reuses the source token address on the destination side;
+        // the widget only cares that fields resolve, not that this is realistic
+        // for every chain.
+        outputToken: route.token,
+        depositHash,
+      }
+      const { snapshot } = createSimulation(params)
 
-    setMockDeposits([snapshot('pending'), ...past])
-    setSim('pending')
-    timers.current.push(
-      setTimeout(() => {
-        setMockDeposits([snapshot('bridging'), ...past])
-        setSim('bridging')
-      }, 3000),
-    )
-    timers.current.push(
-      setTimeout(() => {
-        const settled = [snapshot('completed'), ...past]
-        savePastDeposits(settled)
-        setMockDeposits(settled)
-        setSim('completed')
-      }, 6500),
-    )
-  }, [destChainId, clearTimers, route])
+      setMockDeposits([snapshot('pending'), ...past])
+      setSim('pending')
+      timers.current.push(
+        setTimeout(() => {
+          setMockDeposits([snapshot('bridging'), ...past])
+          setSim('bridging')
+        }, 3000),
+      )
+      timers.current.push(
+        setTimeout(() => {
+          const settled = [snapshot('completed'), ...past]
+          savePastDeposits(settled)
+          setMockDeposits(settled)
+          setSim('completed')
+        }, 6500),
+      )
+    },
+    [destChainId, clearTimers, route],
+  )
+
+  useEffect(() => {
+    watchPurchase((status, transactionHash) => {
+      setUnpaidAt(status === 'waiting' ? Date.now() : 0)
+      // The sandbox pays out on a testnet that SRA does not watch, so the demo
+      // plays the deposit that a real purchase would cause.
+      if (status === 'completed' && transactionHash) simulate(transactionHash)
+    })
+    return () => watchPurchase(null)
+  }, [simulate])
+
+  // The widget asks every 3 seconds, and stops when the user starts over.
+  useEffect(() => {
+    if (!unpaidAt) return
+    const timer = setTimeout(() => setUnpaidAt(0), 5000)
+    return () => clearTimeout(timer)
+  }, [unpaidAt])
 
   const hint = !address
     ? 'Generating your deposit address…'
@@ -141,10 +168,10 @@ export function MockPanel({
         <StepNum>1</StepNum>
         <div className="flex flex-col gap-1 pt-1">
           <span className="text-[15px] font-semibold">
-            Choose token &amp; network
+            Choose what should arrive
           </span>
           <span className="text-sm leading-[1.5] text-muted">
-            Fees and arrival time update live as the route changes.
+            Any token on any chain. Then send crypto, or buy it with a card.
           </span>
         </div>
       </li>
@@ -152,10 +179,23 @@ export function MockPanel({
       <li className="flex items-start gap-4">
         <StepNum>2</StepNum>
         <div className="flex flex-1 flex-col gap-2 pt-1">
-          <span className="text-[15px] font-semibold">Send to the address</span>
+          <span className="text-[15px] font-semibold">Fund it</span>
           <span className="text-sm leading-[1.5] text-muted">
-            Copy it into any wallet. Deposits are detected automatically.
+            <b>Send crypto:</b> copy the address into the simulated wallet.{' '}
+            <b>Buy with card:</b> press Continue, then pay in the other tab, or
+            skip the payment here.
           </span>
+          <button
+            type="button"
+            onClick={() => {
+              simulatePurchase()
+              setUnpaidAt(0)
+            }}
+            disabled={!unpaidAt}
+            className="cursor-pointer self-start rounded-xl border border-border-warm bg-white px-4 py-2.5 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            Pretend the card payment went through
+          </button>
 
           {/* Demo-only warning — matches the reference's `pg__warn` banner.
               Red-tinted callout: the simulated demo returns a real SRA
@@ -226,7 +266,7 @@ export function MockPanel({
             <button
               type="button"
               className="cursor-pointer rounded-xl bg-ink px-[18px] py-[13px] text-[15px] font-semibold text-white transition-[opacity,background-color] duration-150 hover:not-disabled:bg-[#2a1d12] disabled:cursor-not-allowed disabled:opacity-45"
-              onClick={simulate}
+              onClick={() => simulate()}
               disabled={!pastedOk}
             >
               {running ? `Send another ${amountLabel}` : `Send ${amountLabel}`}
@@ -251,9 +291,9 @@ export function MockPanel({
             Try modifying the experience
           </span>
           <span className="text-sm leading-[1.5] text-muted">
-            Adjust the max slippage or destination chain in <b>Settings</b>{' '}
-            below, then open <b>Mock controls</b> to preview how the widget
-            handles errors, sponsored fees and past deposits.
+            Adjust the max slippage in <b>Settings</b> below, then open{' '}
+            <b>Mock controls</b> to preview how the widget handles errors,
+            sponsored fees and past deposits.
           </span>
           <MockControls
             destChainId={destChainId}
