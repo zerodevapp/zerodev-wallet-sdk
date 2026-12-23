@@ -49,6 +49,11 @@ overrides:
   # vulnerable versions; jsdom 31.3.0 declares ^8.1.1. Remove once
   # react-native-kit moves to a jsdom with that floor.
   'parse5@>=7.0.0 <8.1.1': '^8.1.1'
+  # es-toolkit 1.53.1 fixes code injection through the options of its compat
+  # template() (GHSA-mc5p-3gj7-h877). The @walletconnect packages pin 1.39.3
+  # exactly, so a lockfile bump cannot reach that copy. Remove once they move to
+  # >=1.53.1.
+  'es-toolkit@>=1.26.0 <1.53.1': '^1.53.1'
 
 # Security: Only install packages that are at least 24 hours old (1440 minutes)
 # This helps protect against typosquatting and malicious packages
