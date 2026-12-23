@@ -11,6 +11,9 @@ import {
   parseRetryAfter,
 } from '../errors.js'
 
+/** The hosted Data API, used when no `baseUrl` is given. */
+export const DEFAULT_DATA_API_URL = 'https://data-api.zerodev.app'
+
 export type DataApiGetParameters = {
   baseUrl: string
   environment: DataApiEnvironment

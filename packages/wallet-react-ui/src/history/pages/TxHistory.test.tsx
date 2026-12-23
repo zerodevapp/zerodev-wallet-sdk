@@ -72,6 +72,12 @@ describe('TxHistory', () => {
     expect(useTransactionHistory).toHaveBeenCalledWith(dataApi)
   })
 
+  it('renders without dataApi', () => {
+    mockQuery(successQuery())
+    render(<TxHistory />)
+    expect(screen.getByText('Sent USDC')).toBeDefined()
+  })
+
   it('shows skeletons while the query is pending', () => {
     mockQuery({ status: 'pending' })
     render(<TxHistory dataApi={dataApi} onClose={() => {}} />)

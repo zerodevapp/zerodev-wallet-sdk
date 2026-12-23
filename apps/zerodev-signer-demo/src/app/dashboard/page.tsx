@@ -48,8 +48,8 @@ import { cn } from "../lib/utils";
 
 export const dynamic = 'force-dynamic';
 
-const DATA_API_BASE_URL = process.env.NEXT_PUBLIC_DATA_API_BASE_URL;
-const HISTORY_ENABLED = Boolean(DATA_API_BASE_URL);
+// Unset or empty means the hosted Data API.
+const DATA_API_BASE_URL = process.env.NEXT_PUBLIC_DATA_API_BASE_URL || undefined;
 
 type ActiveTab = "signing" | "mint" | "send" | "earn";
 type BatchAsset = "ETH" | "USDC";
@@ -156,7 +156,7 @@ export default function DashboardPage() {
   );
   // One object for the hook and the widget, so both read one cache entry.
   const dataApi: TxHistoryDataApi = {
-    baseUrl: DATA_API_BASE_URL ?? "",
+    baseUrl: DATA_API_BASE_URL,
     environment: testnet ? "testnet" : "mainnet",
     // An empty chainIds throws. Leaving it out means every chain.
     ...(historyChainIds.length > 0 && { chainIds: historyChainIds }),
@@ -169,7 +169,7 @@ export default function DashboardPage() {
     setGaslessTxCount((count) => count + 1);
     // Each wait looks past the server cache up to six times, so it runs
     // only where the transaction can show up.
-    if (HISTORY_ENABLED && chainHasHistory) void history.waitForTransaction(hash);
+    if (chainHasHistory) void history.waitForTransaction(hash);
   };
   // Both namespaces behind one hook: account state per side, the installed
   // wallets to offer, and a connect/disconnect that know the cross-namespace
@@ -540,7 +540,7 @@ export default function DashboardPage() {
   return (
     <>
       <ExportWalletModal isOpen={showExportModal} onClose={() => setShowExportModal(false)} />
-      {DATA_API_BASE_URL && showHistory && (
+      {showHistory && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/50 p-4">
           <ThemeSwitches />
           {chain && !chainHasHistory && (
@@ -612,7 +612,7 @@ export default function DashboardPage() {
               </div>
               <div className="flex items-center gap-2">
                 {evmReady && <ChainSelector className="h-9 rounded-full px-3 text-xs" />}
-                {evmReady && HISTORY_ENABLED && (
+                {evmReady && (
                   <button
                     onClick={() => setShowHistory(true)}
                     className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-white px-3 text-xs font-semibold text-[#423a32] transition-colors hover:bg-[var(--surface-warm)]"

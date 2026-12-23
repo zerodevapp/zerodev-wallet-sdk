@@ -104,6 +104,22 @@ describe('getTransactionHistory', () => {
     )
   })
 
+  it('reads mainnet from the hosted Data API when called with no parameters', async () => {
+    await getTransactionHistory(config)
+
+    const [url] = fetchMock.mock.calls[0] ?? []
+    expect(url.toString()).toBe(
+      'https://data-api.zerodev.app/v1/me/transaction-history',
+    )
+  })
+
+  it('treats an undefined baseUrl, such as an unset env var, as the default', async () => {
+    await getTransactionHistory(config, { baseUrl: undefined })
+
+    const [url] = fetchMock.mock.calls[0] ?? []
+    expect(url.origin).toBe('https://data-api.zerodev.app')
+  })
+
   it('round-trips the same opaque cursor through the stamp and URL', async () => {
     const next = 'https://api.zerion.io/page?after=a&label=é/雪'
     const requestTarget =

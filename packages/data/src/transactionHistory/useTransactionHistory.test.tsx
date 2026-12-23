@@ -23,6 +23,7 @@ vi.mock('wagmi', () => ({
 }))
 
 import { DataApiError } from '../errors.js'
+import { DEFAULT_DATA_API_URL } from '../transport/requestDataApi.js'
 import {
   transactionHistoryQueryKey,
   useTransactionHistory,
@@ -136,6 +137,29 @@ describe('useTransactionHistory', () => {
       { items: [] },
     ])
     expect(nextResult?.hasNextPage).toBe(false)
+  })
+
+  it('needs no parameters', async () => {
+    const { result } = renderHook(() => useTransactionHistory(), {
+      wrapper: wrapper(),
+    })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(h.getTransactionHistory.mock.calls[0]?.[1]).toMatchObject({
+      environment: 'mainnet',
+    })
+  })
+
+  it('shares one cache entry between no baseUrl and the default one', () => {
+    const feed = { walletAddress: '0x1', environment: 'mainnet' } as const
+    const implicit = transactionHistoryQueryKey(feed)
+
+    expect(implicit).toEqual(
+      transactionHistoryQueryKey({ ...feed, baseUrl: DEFAULT_DATA_API_URL }),
+    )
+    expect(implicit).not.toEqual(
+      transactionHistoryQueryKey({ ...feed, baseUrl }),
+    )
   })
 
   it('forwards chainIds to the first page and the next page', async () => {

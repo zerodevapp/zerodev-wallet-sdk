@@ -55,8 +55,9 @@ local deposit history so the SRA stays recoverable if a deposit is interrupted.
 ### Transaction history
 
 The History pill on the dashboard opens `<TxHistory />` from
-`@zerodev/wallet-react-ui`. It shows when `NEXT_PUBLIC_DATA_API_BASE_URL` is
-set to a Data API origin.
+`@zerodev/wallet-react-ui`. It reads ZeroDev's hosted Data API. Set
+`NEXT_PUBLIC_DATA_API_BASE_URL` to use another origin, for example when the
+project lives on a staging or local KMS.
 
 - **One environment at a time.** The selected chain picks it. On Sepolia or
   Arbitrum Sepolia the list is testnet history, on Arbitrum or Base it is
