@@ -86,31 +86,42 @@ export function zeroDevWallet(
       ...connector,
 
       async connect(connectParams) {
-        // Try to connect first. If a session is persisted, base will load it
-        // and resolve — no auth UI needed. If not, it throws
-        // `NotAuthenticatedError` and we surface SignUp.
-        //
-        // This avoids forcing every connect to await the base store's init
-        // (which `isAuthorized()` deliberately skips for perf — see
-        // packages/react/src/core/connector.ts), and avoids flashing the auth
-        // UI on first paint when the session hasn't loaded yet.
+        // Counted for the EVM adapter's status for as long as it runs, the
+        // sign-up flow and the base connect that commits the login after it
+        // included: wagmi reports `connecting` for the whole of it, and the
+        // pairing the sheet preloaded may still be pending once the flow
+        // has reached its terminal step (see `useEip155Adapter`).
+        const { beginEvmConnect, endEvmConnect } = store.getState()
+        beginEvmConnect()
         try {
-          return await connector.connect(connectParams)
-        } catch (error) {
-          if (
-            connectParams?.isReconnecting ||
-            !(error instanceof NotAuthenticatedError)
-          ) {
-            throw error
-          }
+          // Try to connect first. If a session is persisted, base will load
+          // it and resolve — no auth UI needed. If not, it throws
+          // `NotAuthenticatedError` and we surface SignUp.
+          //
+          // This avoids forcing every connect to await the base store's init
+          // (which `isAuthorized()` deliberately skips for perf — see
+          // packages/react/src/core/connector.ts), and avoids flashing the
+          // auth UI on first paint when the session hasn't loaded yet.
+          try {
+            return await connector.connect(connectParams)
+          } catch (error) {
+            if (
+              connectParams?.isReconnecting ||
+              !(error instanceof NotAuthenticatedError)
+            ) {
+              throw error
+            }
 
-          if (store.getState().auth.step !== null) {
-            throw new Error('Auth flow already in progress')
-          }
+            if (store.getState().auth.step !== null) {
+              throw new Error('Auth flow already in progress')
+            }
 
-          store.getState().auth.goToStep('sign-up')
-          await waitForAuthFlow(store)
-          return connector.connect(connectParams)
+            store.getState().auth.goToStep('sign-up')
+            await waitForAuthFlow(store)
+            return await connector.connect(connectParams)
+          }
+        } finally {
+          endEvmConnect()
         }
       },
 

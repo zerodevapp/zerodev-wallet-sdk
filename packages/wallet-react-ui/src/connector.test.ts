@@ -10,6 +10,7 @@ type Provider = {
 }
 
 type KitConnector = {
+  connect(params?: { isReconnecting?: boolean }): Promise<unknown>
   setup?(): Promise<void>
   disconnect?(): Promise<void>
   getProvider(): Promise<Provider>
@@ -32,25 +33,40 @@ const baseSetup = vi.hoisted(() => ({
 /** The params the kit passed to wallet-react's connector. */
 const baseParams = vi.hoisted(() => ({ last: undefined as unknown }))
 
+/** The base connector the kit wrapped last, for a test to script. */
+const baseConnector = vi.hoisted(() => ({
+  last: undefined as
+    | ({ connect: ReturnType<typeof vi.fn> } & Record<string, unknown>)
+    | undefined,
+}))
+
+const errors = vi.hoisted(() => ({
+  NotAuthenticatedError: class NotAuthenticatedError extends Error {},
+}))
+
 vi.mock('@zerodev/wallet-react', () => ({
+  NotAuthenticatedError: errors.NotAuthenticatedError,
   zeroDevWallet: (params: unknown) => {
     baseParams.last = params
     const provider = createMockProvider()
-    return () => ({
-      id: 'zerodev-wallet',
-      name: 'ZeroDevWallet',
-      type: 'injected',
-      setup: vi.fn(() => baseSetup.impl()),
-      connect: vi.fn(),
-      disconnect: vi.fn(),
-      getAccounts: vi.fn(),
-      getChainId: vi.fn(),
-      getProvider: vi.fn().mockResolvedValue(provider),
-      isAuthorized: vi.fn(),
-      onAccountsChanged: vi.fn(),
-      onChainChanged: vi.fn(),
-      onDisconnect: vi.fn(),
-    })
+    return () => {
+      baseConnector.last = {
+        id: 'zerodev-wallet',
+        name: 'ZeroDevWallet',
+        type: 'injected',
+        setup: vi.fn(() => baseSetup.impl()),
+        connect: vi.fn(),
+        disconnect: vi.fn(),
+        getAccounts: vi.fn(),
+        getChainId: vi.fn(),
+        getProvider: vi.fn().mockResolvedValue(provider),
+        isAuthorized: vi.fn(),
+        onAccountsChanged: vi.fn(),
+        onChainChanged: vi.fn(),
+        onDisconnect: vi.fn(),
+      }
+      return baseConnector.last
+    }
   },
 }))
 
@@ -341,6 +357,60 @@ describe('connector', () => {
       } finally {
         baseSetup.impl = () => Promise.resolve()
       }
+    })
+
+    // The adapter reads `evmConnects` to keep reporting `connecting` while
+    // the sign-up sheet's preloaded pairing is pending beside this connect;
+    // the base connect after the flow is the moment that preload is stale.
+    describe('counts its connect for the EVM status', () => {
+      it('through the sign-up flow and the base connect that commits it', async () => {
+        const connector = createKitConnector()
+        const store = connector.getKitStore()
+        const base = baseConnector.last
+        if (!base) throw new Error('no base connector')
+        base.connect
+          .mockRejectedValueOnce(new errors.NotAuthenticatedError())
+          .mockResolvedValueOnce({ accounts: [], chainId: 1 })
+
+        const pending = connector.connect()
+        expect(store.getState().evmConnects).toBe(1)
+        await vi.waitFor(() =>
+          expect(store.getState().auth.step).toBe('sign-up'),
+        )
+        store.getState().auth.goToStep('authenticated')
+        // The flow is at its terminal step and the base connect is running.
+        expect(store.getState().evmConnects).toBe(1)
+        await pending
+        expect(base.connect).toHaveBeenCalledTimes(2)
+        expect(store.getState().evmConnects).toBe(0)
+      })
+
+      it('and releases it when the flow is dismissed', async () => {
+        const connector = createKitConnector()
+        const store = connector.getKitStore()
+        const base = baseConnector.last
+        if (!base) throw new Error('no base connector')
+        base.connect.mockRejectedValueOnce(new errors.NotAuthenticatedError())
+
+        const pending = connector.connect()
+        await vi.waitFor(() =>
+          expect(store.getState().auth.step).toBe('sign-up'),
+        )
+        store.getState().auth.goToStep(null)
+        await expect(pending).rejects.toThrow()
+        expect(store.getState().evmConnects).toBe(0)
+      })
+
+      it('and releases it when the base connect fails outright', async () => {
+        const connector = createKitConnector()
+        const store = connector.getKitStore()
+        const base = baseConnector.last
+        if (!base) throw new Error('no base connector')
+        base.connect.mockRejectedValueOnce(new Error('no network'))
+
+        await expect(connector.connect()).rejects.toThrow('no network')
+        expect(store.getState().evmConnects).toBe(0)
+      })
     })
 
     it('disconnect resets auth state to null step', async () => {
