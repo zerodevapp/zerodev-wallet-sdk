@@ -5,6 +5,7 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 import type { WalletAccount } from '@wallet-standard/base'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthFlowDismissedError } from '../auth/utils/isCancellationError'
+import { SolanaFeatureUnsupportedError } from '../solana/signing'
 import type { SolanaStandardWallet } from '../solana/types'
 import { createStore } from '../store'
 import { useZeroDevWalletKit } from './useZeroDevWalletKit'
@@ -677,6 +678,136 @@ describe('useZeroDevWalletKit', () => {
       saveLast('Phantom', 'standard')
       const { result } = render()
       expect(result.current.solana.isReconnecting).toBe(false)
+    })
+  })
+
+  describe('Solana signing', () => {
+    /** A wallet whose features relay, as Phantom's do, with the account
+     * declaring the given subset of them. */
+    function signingWallet(
+      accountFeatures: readonly string[] = [
+        'solana:signMessage',
+        'solana:signTransaction',
+      ],
+    ) {
+      const signedAccount = { ...solanaAccount, features: accountFeatures }
+      const signMessage = vi.fn(async () => [
+        { signature: new Uint8Array([9]), signedMessage: new Uint8Array([1]) },
+      ])
+      const signTransaction = vi.fn(
+        async (...inputs: { transaction: Uint8Array }[]) =>
+          inputs.map(({ transaction }) => ({
+            signedTransaction: new Uint8Array([...transaction, 0xff]),
+          })),
+      )
+      const wallet = {
+        version: '1.0.0',
+        name: 'Phantom',
+        icon: 'data:image/svg+xml;base64,',
+        chains: ['solana:mainnet'],
+        accounts: [signedAccount],
+        features: {
+          'standard:connect': {
+            version: '1.0.0',
+            connect: async () => ({ accounts: [signedAccount] }),
+          },
+          'standard:disconnect': {
+            version: '1.0.0',
+            disconnect: async () => {},
+          },
+          'solana:signMessage': { version: '1.1.0', signMessage },
+          'solana:signTransaction': { version: '1.0.0', signTransaction },
+        },
+      } as unknown as SolanaStandardWallet
+      return { wallet, account: signedAccount, signMessage, signTransaction }
+    }
+
+    it('declares no feature and rejects signing while disconnected', async () => {
+      const { result } = render()
+      expect(result.current.solana.connection).toBeNull()
+      expect(result.current.solana.features).toEqual([])
+      await expect(
+        result.current.solana.signMessage(new Uint8Array([1])),
+      ).rejects.toBeInstanceOf(SolanaFeatureUnsupportedError)
+    })
+
+    it('relays to the connected wallet through the adapter', async () => {
+      const { wallet, account, signMessage, signTransaction } = signingWallet()
+      const { result } = render()
+      await act(async () => {
+        await result.current.connect({ namespace: 'solana', wallet })
+      })
+      const solana = result.current.solana
+      expect(solana.connection?.wallet).toBe(wallet)
+      expect(solana.connection?.account).toEqual(account)
+      expect(solana.connection?.address).toBe(solana.address)
+      expect(solana.features).toEqual([
+        'solana:signMessage',
+        'solana:signTransaction',
+      ])
+
+      const message = new Uint8Array([104, 105])
+      await expect(solana.signMessage(message)).resolves.toEqual({
+        signature: new Uint8Array([9]),
+        signedMessage: new Uint8Array([1]),
+      })
+      expect(signMessage).toHaveBeenCalledWith({ account, message })
+
+      await expect(
+        solana.signAllTransactions([new Uint8Array([1]), new Uint8Array([2])]),
+      ).resolves.toEqual([new Uint8Array([1, 0xff]), new Uint8Array([2, 0xff])])
+      expect(signTransaction).toHaveBeenCalledTimes(1)
+      // Nothing declared `solana:signAndSendTransaction`.
+      await expect(
+        solana.signAndSendTransaction(new Uint8Array([1])),
+      ).rejects.toMatchObject({
+        name: 'SolanaFeatureUnsupportedError',
+        feature: 'solana:signAndSendTransaction',
+        reason: 'wallet',
+      })
+    })
+
+    it('declares only what the connected account declares', async () => {
+      const { wallet } = signingWallet(['solana:signMessage'])
+      const { result } = render()
+      await act(async () => {
+        await result.current.connect({ namespace: 'solana', wallet })
+      })
+      expect(result.current.solana.features).toEqual(['solana:signMessage'])
+      await expect(
+        result.current.solana.signTransaction(new Uint8Array([1])),
+      ).rejects.toMatchObject({ reason: 'account' })
+    })
+
+    it('keeps the methods identity across unrelated re-renders, and drops them on disconnect', async () => {
+      const { wallet } = signingWallet()
+      const { result, rerender } = render()
+      await act(async () => {
+        await result.current.connect({ namespace: 'solana', wallet })
+      })
+      const { signMessage, connection } = result.current.solana
+      rerender()
+      expect(result.current.solana.signMessage).toBe(signMessage)
+      expect(result.current.solana.connection).toBe(connection)
+
+      await act(async () => {
+        await result.current.disconnect({ namespace: 'solana' })
+      })
+      expect(result.current.solana.connection).toBeNull()
+      expect(result.current.solana.features).toEqual([])
+      expect(result.current.solana.signMessage).not.toBe(signMessage)
+    })
+
+    it('reads the namespaced view the same way', async () => {
+      const { wallet } = signingWallet()
+      const { result } = renderHook(() =>
+        useZeroDevWalletKit({ namespace: 'solana', reconnectOnMount: false }),
+      )
+      await act(async () => {
+        await result.current.connect({ wallet })
+      })
+      expect(result.current.connection?.wallet).toBe(wallet)
+      expect(result.current.features).toContain('solana:signMessage')
     })
   })
 
