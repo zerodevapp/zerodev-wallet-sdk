@@ -333,6 +333,19 @@ solana.switchChain('solana:devnet')           // app-side; signing calls follow 
   (`declare module '@zerodev/wallet-react-ui' { interface KitWalletMap …
   KitNamespaceMembersMap … KitAdapterSlices … }`); the test suite carries an
   example (`kit/exampleAdapter.test.tsx`).
+- Reads go over the current network's `rpcUrl`, which the presets fill
+  with a public endpoint that answers browsers: PublicNode for mainnet
+  (the Foundation's `api.mainnet-beta.solana.com` refuses app traffic) and
+  the Foundation's devnet and testnet endpoints. They rate-limit: fine for
+  development, set your own for production
+  (`solanaAdapter({ networks: [{ ...solanaMainnet, rpcUrl }] })`), the way
+  `transports` do for EVM. `useSolanaBalance()` and
+  `useSolanaTokenBalances()` read the connected account's SOL and token
+  balances (or any `address`) through TanStack Query, keyed on the endpoint
+  so a `switchChain` refetches; polling is off by default. `useSolanaRpc()`
+  gives the endpoint and a minimal JSON-RPC `request`; for a full client,
+  hand its `url` to `@solana/kit` or web3.js. The kit ships no client
+  library and no token metadata: bring a token list for symbols and logos.
 - `chain` is the app's cluster, the default for every signing call, and
   `switchChain` moves it within the declared `networks`, as AppKit's active
   network does: the wallet itself is not switched (the Wallet Standard has no
@@ -369,6 +382,8 @@ solana.switchChain('solana:devnet')           // app-side; signing calls follow 
 | `useZeroDevWalletKit` | One adapter per namespace (`eip155`, `solana`): status, address, wallet identity, installed wallets, `connect`, `disconnect`; or all adapters plus the cross-namespace `connect` / `disconnect`. The Solana adapter also carries `signMessage`, `signTransaction`, `signAllTransactions`, `signAndSendTransaction` (relayed to the wallet's own features; rejecting with `SolanaFeatureUnsupportedError` where the wallet or account lacks one), `features`, the raw `connection`, and the app's network: `chain`, `networks`, `switchChain`. |
 | `useWalletInfo` | Identity of the connected wallet per namespace, call-compatible with AppKit's. |
 | `SignUp.SolanaWalletConnect` | Sign-up row for a Solana wallet on another device over WalletConnect. |
+| `useSolanaBalance`, `useSolanaTokenBalances` | SOL and token balances of the connected Solana account (or an `address`) on the current cluster, through TanStack Query. |
+| `useSolanaRpc` | The current cluster's `rpcUrl` and a minimal JSON-RPC `request`; `null` without the Solana adapter or an `rpcUrl`. |
 | `isCancellationError`, `AuthFlowDismissedError` | Tell a user's cancellation (prompt declined, sheet closed) from a failure. |
 | `<TxHistory />` | Transaction history for the connected ZeroDev wallet, fetched from the Data API, with a details page per transaction. Props: `dataApi` (a `TxHistoryDataApi`: `{ baseUrl, environment?, chainIds? }`), `onClose`, `size`, `className`. Leave `onClose` out to render the widget inline with no close button. Shows its loading state while the wallet connects or a saved session restores, and asks the user to sign in when no wallet is connected. Works only for the ZeroDev embedded wallet, the address KMS manages for the signed-in user (its Kernel account in 4337 mode): with any other wallet connected it sends no request and says history is not available. A line above the list shows how old the first page is and offers Refresh, which fetches the first page past the Data API cache and spends one lookup from the wallet's monthly budget. The button locks for 10 seconds after a click, and is hidden, with Load more, once the budget is spent or the session has expired. Refresh and Load more wait for each other, since either request would cancel the other. |
 | `<TxHistoryView />` | The full screen on its own: list, details step, and top nav for a `HistoryFeed` you supply. `<TxHistory />` is this view over the Data API hook. Props: `feed`, `onClose` (optional, as on `<TxHistory />`), `size`, `className`. |

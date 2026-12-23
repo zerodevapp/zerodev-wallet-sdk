@@ -19,8 +19,13 @@ export type SolanaNetwork = {
   chain: SolanaChain
   /** Display name. */
   name: string
-  /** An RPC endpoint for this cluster, for the host's own client and for
-   * the kit's RPC hooks when they land. Unused by signing. */
+  /** The RPC endpoint the kit's balance hooks and `useSolanaRpc` use for
+   * this cluster, and the one to hand your own client. The presets carry a
+   * public endpoint that answers browsers: PublicNode for mainnet, since
+   * the Foundation's `api.mainnet-beta.solana.com` refuses app traffic
+   * (HTTP 403), and the Foundation's devnet and testnet endpoints. All of
+   * them rate-limit: fine for development, set your own for production
+   * (`{ ...solanaMainnet, rpcUrl }`). Unused by signing. */
   rpcUrl?: string | undefined
   testnet: boolean
 }
@@ -28,18 +33,23 @@ export type SolanaNetwork = {
 export const solanaMainnet: SolanaNetwork = {
   chain: SOLANA_MAINNET_CHAIN,
   name: 'Solana',
+  // Not `api.mainnet-beta.solana.com`: it answers 403 to app requests.
+  // PublicNode is what viem's chain defaults use for EVM, too.
+  rpcUrl: 'https://solana-rpc.publicnode.com',
   testnet: false,
 }
 
 export const solanaDevnet: SolanaNetwork = {
   chain: SOLANA_DEVNET_CHAIN,
   name: 'Solana Devnet',
+  rpcUrl: 'https://api.devnet.solana.com',
   testnet: true,
 }
 
 export const solanaTestnet: SolanaNetwork = {
   chain: SOLANA_TESTNET_CHAIN,
   name: 'Solana Testnet',
+  rpcUrl: 'https://api.testnet.solana.com',
   testnet: true,
 }
 
