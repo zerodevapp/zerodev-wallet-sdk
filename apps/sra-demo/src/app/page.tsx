@@ -18,6 +18,7 @@ import {
   polygon,
   robinhood,
 } from 'viem/chains'
+import { BuyWithCard } from './components/BuyWithCard'
 import { MockPanel } from './components/MockPanel'
 import {
   THEME_NAMES,
@@ -465,6 +466,7 @@ export default function Home() {
               <SmartRoutingAddress
                 recipient={recipient as Address}
                 onClose={() => setSraOpen(false)}
+                fundingAction={mode === 'simulated' && <BuyWithCard />}
               />
             ) : (
               // Mainnet mode without a recipient — inline entry point so the
