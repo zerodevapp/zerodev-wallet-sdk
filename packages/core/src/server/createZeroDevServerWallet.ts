@@ -27,6 +27,8 @@ export type ZeroDevServerWalletConfig = ServerWalletClientConfig & {
  * https://docs.zerodev.app/wallets/server-wallets/getting-started
  */
 export type ZeroDevServerWallet = {
+  /** The project every request is made for. */
+  projectId: string
   /** The underlying client, for the raw actions the account is built on. */
   client: ServerWalletClient
   /** Lists every address in the wallet set. Role: `read`. */
@@ -63,6 +65,7 @@ export function createZeroDevServerWallet(
   const { projectId, organizationId } = config
   const client = createServerWalletClient(config)
   return {
+    projectId,
     client,
     getWallets: () => client.getServerWallets({ projectId }),
     createWallet: () => client.createServerWallet({ projectId }),
