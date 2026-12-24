@@ -21,6 +21,10 @@ on:
           moving one and not the other fails in ways that look like SDK bugs.
         type: string
         required: false
+      data_api_url:
+        description: The Data API the QA lab reads transaction history from. Blank means staging.
+        type: string
+        required: false
       job_name:
         description: >-
           Display name for the job. A calling repo sees it as
@@ -64,6 +68,7 @@ jobs:
     env:
       KMS_URL: ${{ inputs.kms_url || 'https://kms.staging.zerodev.app/api/v1' }}
       AA_HOST: ${{ inputs.aa_host || 'https://staging-meta-aa-provider.onrender.com' }}
+      DATA_API_URL: ${{ inputs.data_api_url || 'https://data-api.staging.zerodev.app' }}
     steps:
       - name: Check out the tests
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,6 +79,7 @@ jobs:
         run: |
           echo "- KMS: $KMS_URL" >> "$GITHUB_STEP_SUMMARY"
           echo "- AA host: $AA_HOST" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Data API: $DATA_API_URL" >> "$GITHUB_STEP_SUMMARY"
           echo "- Tests: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           echo "- Tags: ${TAGS:-all}" >> "$GITHUB_STEP_SUMMARY"
         env:
@@ -117,6 +123,7 @@ jobs:
           # rather than on the test step.
           NEXT_PUBLIC_KMS_PROXY_BASE_URL: ${{ env.KMS_URL }}
           NEXT_PUBLIC_ZERODEV_AA_HOST: ${{ env.AA_HOST }}
+          NEXT_PUBLIC_DATA_API_BASE_URL: ${{ env.DATA_API_URL }}
           NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: ${{ secrets.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID }}
 
       - name: Wait for QA lab
