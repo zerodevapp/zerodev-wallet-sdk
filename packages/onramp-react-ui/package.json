@@ -25,7 +25,8 @@
     "!src/**/*.test.tsx",
     "!src/**/*.stories.ts",
     "!src/**/*.stories.tsx",
-    "!src/test/**"
+    "!src/test/**",
+    "!src/stories/**"
   ],
   "type": "module",
   "repository": {

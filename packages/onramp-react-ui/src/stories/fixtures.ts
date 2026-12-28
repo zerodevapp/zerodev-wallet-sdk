@@ -1,4 +1,4 @@
-/** Fixtures and a fetch mock for the stories. Not part of the package. */
+/** Data and a fetch mock shared by the stories. Not built, not published. */
 import type { OnrampOptions, OnrampQuote } from '@zerodev/data-api-contract'
 
 const logoUrls = { light: null, dark: null }

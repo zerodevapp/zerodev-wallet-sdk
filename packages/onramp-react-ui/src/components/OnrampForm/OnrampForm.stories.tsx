@@ -10,7 +10,7 @@ import {
   STATUS,
   session,
   waiting,
-} from '../../test/fixtures'
+} from '../../stories/fixtures'
 import { OnrampForm } from './index'
 
 const meta: Meta<typeof OnrampForm> = {

@@ -7,7 +7,7 @@ import {
   quote,
   SESSION_ID,
   STATUS,
-} from '../../test/fixtures'
+} from '../../stories/fixtures'
 import { PurchaseStatus } from './index'
 
 /** What the user sees after the provider opened. Each story's status lookup answers the same state. */

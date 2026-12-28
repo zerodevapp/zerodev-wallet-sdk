@@ -13,6 +13,7 @@
     "node_modules",
     "dist",
     "src/test/**",
+    "src/stories/**",
     "**/*.test.ts",
     "**/*.test.tsx",
     "**/*.stories.ts",
