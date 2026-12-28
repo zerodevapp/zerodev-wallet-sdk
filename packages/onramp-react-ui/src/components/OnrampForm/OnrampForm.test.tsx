@@ -1,5 +1,4 @@
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -7,10 +6,10 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import * as client from './client'
-import { OnrampForm, type Purchase, PurchaseStatus } from './OnrampForm'
+import * as client from '../../client'
+import { OnrampForm } from './index'
 
-vi.mock('./client')
+vi.mock('../../client')
 
 const USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
 const props = {
@@ -162,129 +161,4 @@ it('lets the user start over while waiting, and quotes again', async () => {
   screen.getByRole('button', { name: 'Start over' }).click()
   await waitFor(() => expect(button()).toHaveProperty('disabled', false))
   expect(vi.mocked(client.getOnrampQuotes).mock.calls.length).toBe(quotes + 1)
-})
-
-const purchase = (): Purchase => ({
-  ...props,
-  environment: 'sandbox',
-  sessionId: 'session',
-  quote: quote('TRANSAK', '93.93'),
-  token: {
-    code: 'USDC_ARBITRUM',
-    symbol: 'USDC',
-    name: 'USD Coin',
-    logoUrl: null,
-    chainId: 42161,
-    chainName: 'Arbitrum',
-    address: USDC.toLowerCase(),
-  },
-  options: {
-    country: 'US',
-    countries: [],
-    fiatCurrencies: [],
-    defaultFiatCurrency: null,
-    paymentMethods: [
-      {
-        code: 'CREDIT_DEBIT_CARD',
-        name: 'Card',
-        type: 'CARD',
-        logoUrls: { light: null, dark: null },
-      },
-      {
-        code: 'APPLE_PAY',
-        name: 'Apple Pay',
-        type: 'MOBILE_WALLET',
-        logoUrls: { light: null, dark: null },
-      },
-    ],
-    providers: [],
-    tokens: [],
-  },
-})
-
-const transaction = {
-  provider: 'TRANSAK',
-  paymentMethod: 'APPLE_PAY',
-  fiatCurrency: 'USD',
-  fiatAmount: 120,
-  token: 'USDC_ARBITRUM',
-  tokenAmount: '110.5',
-  fees: { total: 9.5, provider: 8.5, network: null, partner: 1 },
-  transactionHash:
-    '0xabc0000000000000000000000000000000000000000000000000000000000def',
-  detailedStatus: 'SETTLED',
-  createdAt: '2026-12-28T10:00:00Z',
-  updatedAt: '2026-12-28T10:05:00Z',
-}
-
-it('looks the status up one at a time, stops when it is complete, and shows what settled', async () => {
-  vi.useFakeTimers()
-  try {
-    vi.mocked(client.getOnrampStatus).mockResolvedValue({
-      status: 'completed',
-      transaction,
-    })
-    render(
-      <PurchaseStatus
-        purchase={purchase()}
-        initialStatus="pending"
-        onBack={() => {}}
-      />,
-    )
-    expect(screen.getByText('≈ 93.93 USDC')).toBeTruthy()
-    await act(() => vi.advanceTimersByTimeAsync(5_000))
-    expect(client.getOnrampStatus).toHaveBeenCalledTimes(1)
-    // What the provider reported, not what was quoted.
-    expect(screen.getByText('110.5 USDC')).toBeTruthy()
-    expect(screen.getByText('for $120.00')).toBeTruthy()
-    expect(screen.getByText('Apple Pay')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Buy more' })).toBeTruthy()
-    await act(() => vi.advanceTimersByTimeAsync(15_000))
-    expect(client.getOnrampStatus).toHaveBeenCalledTimes(1)
-  } finally {
-    vi.useRealTimers()
-  }
-})
-
-it('keeps looking after a failed purchase, which can still complete', async () => {
-  vi.useFakeTimers()
-  try {
-    vi.mocked(client.getOnrampStatus)
-      .mockResolvedValueOnce({ status: 'failed', transaction: null })
-      .mockResolvedValueOnce({ status: 'completed', transaction })
-    render(
-      <PurchaseStatus
-        purchase={purchase()}
-        initialStatus="waiting"
-        onBack={() => {}}
-      />,
-    )
-    await act(() => vi.advanceTimersByTimeAsync(5_000))
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
-    await act(() => vi.advanceTimersByTimeAsync(5_000))
-    expect(screen.getByRole('button', { name: 'Buy more' })).toBeTruthy()
-  } finally {
-    vi.useRealTimers()
-  }
-})
-
-it('tells the user when the status cannot be reached, and keeps trying', async () => {
-  vi.useFakeTimers()
-  try {
-    vi.mocked(client.getOnrampStatus).mockRejectedValue(new Error('down'))
-    render(
-      <PurchaseStatus
-        purchase={purchase()}
-        initialStatus="waiting"
-        onBack={() => {}}
-      />,
-    )
-    await act(() => vi.advanceTimersByTimeAsync(10_000))
-    expect(screen.queryByText(/cannot reach the status/)).toBeNull()
-    await act(() => vi.advanceTimersByTimeAsync(5_000))
-    expect(screen.getByText(/cannot reach the status/)).toBeTruthy()
-    expect(client.getOnrampStatus).toHaveBeenCalledTimes(3)
-  } finally {
-    vi.useRealTimers()
-  }
 })

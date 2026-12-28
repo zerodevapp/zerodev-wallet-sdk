@@ -1,12 +1,6 @@
 'use client'
 
-import type {
-  OnrampOptions,
-  OnrampQuote,
-  OnrampSessionStatus,
-  OnrampStatus,
-  OnrampToken,
-} from '@zerodev/data-api-contract'
+import type { OnrampOptions, OnrampQuote } from '@zerodev/data-api-contract'
 import {
   ArrowCardPair,
   Button,
@@ -14,22 +8,19 @@ import {
   DataRow,
   Icon,
   Input,
-  ProgressStep,
-  type ProgressStepStatus,
-  Section,
   Text,
-  TokenSummary,
   Wrapper,
 } from '@zerodev/react-ui'
 import { type ReactNode, useEffect, useState } from 'react'
 import {
   getOnrampOptions,
   getOnrampQuotes,
-  getOnrampStatus,
   type OnrampConfig,
   openOnramp,
-} from './client'
-import { OnrampPicker } from './OnrampPicker'
+} from '../../client'
+import { format, formatFiat, providerName, shorten } from '../../utils/format'
+import { OnrampPicker } from '../OnrampPicker'
+import { type Purchase, PurchaseStatus } from '../PurchaseStatus'
 
 export type OnrampFormProps = OnrampConfig & {
   /** Fixed when given. Without it the user pastes an address. */
@@ -50,24 +41,7 @@ type Values = {
 /** The options, together with the request that produced them. */
 type Loaded = { key: string; options: OnrampOptions }
 
-/**
- * What the user started, kept until they go back to the form. It carries the
- * configuration it was created with, so that a host that changes its
- * configuration mid-purchase cannot send the session to another API.
- */
-export type Purchase = OnrampConfig & {
-  sessionId: string
-  quote: OnrampQuote
-  token: OnrampToken
-  walletAddress: string
-  /** For the names of the provider and the payment method. */
-  options: OnrampOptions
-}
-
 const QUOTE_DELAY_MS = 500
-const STATUS_POLL_MS = 5_000
-/** Consecutive status lookups that may fail before the user is told. */
-const STATUS_FAILURES_SHOWN = 3
 
 export function OnrampForm({
   baseUrl,
@@ -461,234 +435,11 @@ export function OnrampForm({
   )
 }
 
-export type PurchaseStatusProps = {
-  purchase: Purchase
-  /** Back to the form. A payment that was already made at the provider goes on. */
-  onBack: () => void
-  /** Where the purchase starts. The status is looked up from there. */
-  initialStatus?: OnrampStatus | undefined
-}
-
-const STATUS_NOTE: Record<OnrampStatus, string> = {
-  waiting: 'Finish your purchase in the other tab.',
-  pending: 'The provider is sending your crypto. This can take a few minutes.',
-  completed: 'Your crypto has arrived.',
-  failed:
-    'The purchase did not go through. You can try again with another card.',
-}
-
-/** The three steps of a purchase, by the session status. */
-const STEPS: Record<
-  OnrampStatus,
-  [ProgressStepStatus, ProgressStepStatus, ProgressStepStatus]
-> = {
-  waiting: ['active', 'pending', 'pending'],
-  pending: ['done', 'active', 'pending'],
-  completed: ['done', 'done', 'done'],
-  failed: ['done', 'failed', 'pending'],
-}
-
-/**
- * What the user sees after the provider opened: the amount they are buying,
- * where the purchase stands, and a way back.
- */
-export function PurchaseStatus({
-  purchase,
-  onBack,
-  initialStatus = 'waiting',
-}: PurchaseStatusProps) {
-  const { baseUrl, projectId, environment, sessionId, quote, token, options } =
-    purchase
-  const [session, setSession] = useState<OnrampSessionStatus>({
-    status: initialStatus,
-    transaction: null,
-  })
-  const [failures, setFailures] = useState(0)
-  const status = session.status
-
-  // One lookup at a time, the next one after the previous settled, so that a
-  // slow answer can never overwrite a newer one. `failed` is not final: the
-  // user can still succeed with another card, so only `completed` stops it.
-  useEffect(() => {
-    if (status === 'completed') return
-    const abort = new AbortController()
-    let timer: ReturnType<typeof setTimeout>
-    const poll = async () => {
-      try {
-        const next = await getOnrampStatus({
-          baseUrl,
-          projectId,
-          environment,
-          sessionId,
-          signal: abort.signal,
-        })
-        if (abort.signal.aborted) return
-        setFailures(0)
-        setSession(next)
-      } catch {
-        if (abort.signal.aborted) return
-        setFailures((count) => count + 1)
-      }
-      if (!abort.signal.aborted) timer = setTimeout(poll, STATUS_POLL_MS)
-    }
-    timer = setTimeout(poll, STATUS_POLL_MS)
-    return () => {
-      abort.abort()
-      clearTimeout(timer)
-    }
-  }, [baseUrl, projectId, environment, sessionId, status])
-
-  const [paid, sent, delivered] = STEPS[status]
-  // What settled, where the provider reported it; the quote until then.
-  const transaction = session.transaction
-  const tokenAmount = transaction?.tokenAmount ?? quote.tokenAmount
-  const fiatAmount = transaction?.fiatAmount ?? quote.fiatAmount
-  const fiatCurrency = transaction?.fiatCurrency ?? quote.fiatCurrency
-  const provider = providerName(
-    options,
-    transaction?.provider ?? quote.provider,
-  )
-  const paymentMethod = paymentMethodName(
-    options,
-    transaction?.paymentMethod ?? quote.paymentMethod,
-  )
-  const settled = transaction?.tokenAmount != null
-  const hash = transaction?.transactionHash
-  const over = status === 'completed' || status === 'failed'
-
-  return (
-    <div className="zd-scope zd:flex zd:min-h-full zd:w-full zd:flex-col zd:gap-3 zd:pt-4 zd:pb-6">
-      <TokenSummary
-        primaryValue={`${settled ? '' : '≈ '}${format(tokenAmount)} ${token.symbol}`}
-        primarySize="h2"
-        secondaryValue={`for ${formatFiat(fiatAmount, fiatCurrency)}`}
-        {...(token.logoUrl && { tokenLogoUrl: token.logoUrl })}
-        tokenFallback={
-          <Text className="zd:text-h3">{token.symbol.charAt(0)}</Text>
-        }
-      />
-
-      <Section title="Purchase progress">
-        <ProgressStep label={`Pay ${provider}`} status={paid} />
-        <ProgressStep
-          label={status === 'failed' ? 'Payment failed' : 'Sending your crypto'}
-          status={sent}
-        />
-        <ProgressStep
-          label={`Delivered on ${token.chainName}`}
-          status={delivered}
-          isLast
-          right={
-            hash && (
-              <Text className="zd:text-body3 zd:text-neutral-tertiary">
-                {shorten(hash)}
-              </Text>
-            )
-          }
-        />
-      </Section>
-
-      <Wrapper
-        variant="ghost"
-        className="zd:flex zd:w-full zd:flex-col zd:gap-2 zd:rounded-2xl zd:px-3 zd:py-3"
-      >
-        <DataRow label="Pay with" value={paymentMethod} />
-        <DataRow label="Provider" value={provider} />
-        <DataRow label="Network" value={token.chainName} />
-        <DataRow label="To" value={shorten(purchase.walletAddress)} />
-      </Wrapper>
-
-      <div className="zd:flex-1" />
-      <div className="zd:flex zd:flex-col zd:gap-1 zd:px-2 zd:text-center">
-        <Text role="status" className="zd:text-body2 zd:text-neutral-secondary">
-          {STATUS_NOTE[status]}
-        </Text>
-        {failures >= STATUS_FAILURES_SHOWN && (
-          <Text className="zd:text-body3 zd:text-neutral-tertiary">
-            We cannot reach the status right now and keep trying.
-          </Text>
-        )}
-        {!over && (
-          <Text className="zd:text-body3 zd:text-neutral-tertiary">
-            Going back does not cancel a payment you already made.
-          </Text>
-        )}
-      </div>
-      {status === 'completed' && (
-        <Button text="Buy more" action="secondary" onClick={onBack} />
-      )}
-      {status === 'failed' && <Button text="Try again" onClick={onBack} />}
-      {!over && (
-        <Button text="Start over" action="secondary" onClick={onBack} />
-      )}
-    </div>
-  )
-}
-
 function pick(
   list: { code: string }[] | undefined,
   chosen: string | null | undefined,
 ): string | undefined {
   return (list?.find(({ code }) => code === chosen) ?? list?.[0])?.code
-}
-
-function providerName(
-  options: OnrampOptions | undefined,
-  code: string,
-): string {
-  return (
-    options?.providers.find((provider) => provider.code === code)?.name ?? code
-  )
-}
-
-function paymentMethodName(
-  options: OnrampOptions | undefined,
-  code: string,
-): string {
-  return (
-    options?.paymentMethods.find((method) => method.code === code)?.name ?? code
-  )
-}
-
-/** For display only. Rounds down, so it never promises too much. */
-function format(amount: string): string {
-  return Number(amount).toLocaleString('en-US', {
-    maximumFractionDigits: 6,
-    roundingMode: 'floor', // ES2023, not in our TypeScript lib yet
-  } as Intl.NumberFormatOptions)
-}
-
-/**
- * An amount of money. A `rate` keeps more digits, since a unit price can be
- * small. A positive amount that would round to zero shows as less than the
- * currency's smallest unit instead, so that a fee never reads as free.
- */
-function formatFiat(
-  amount: number,
-  currency: string,
-  kind: 'amount' | 'rate' = 'amount',
-): string {
-  let formatter: Intl.NumberFormat
-  try {
-    formatter = new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency,
-      ...(kind === 'rate' && { maximumFractionDigits: 6 }),
-    })
-  } catch {
-    // An unknown currency code: Intl throws.
-    return `${amount.toFixed(kind === 'rate' ? 6 : 2)} ${currency}`
-  }
-  const text = formatter.format(amount)
-  if (kind === 'amount' && amount > 0 && formatter.format(0) === text) {
-    const unit = 10 ** -(formatter.resolvedOptions().maximumFractionDigits ?? 2)
-    return `< ${formatter.format(unit)}`
-  }
-  return text
-}
-
-function shorten(hex: string): string {
-  return `${hex.slice(0, 6)}…${hex.slice(-4)}`
 }
 
 function feeInfo({ fees, fiatCurrency }: OnrampQuote): string {

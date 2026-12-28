@@ -1,14 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { OnrampStatus } from '@zerodev/data-api-contract'
 import { Screen } from '@zerodev/react-ui'
-import { PurchaseStatus } from './OnrampForm'
 import {
   mockApi,
   options,
   quote,
   SESSION_ID,
   STATUS,
-} from './OnrampForm.stories'
+} from '../../test/fixtures'
+import { PurchaseStatus } from './index'
 
 /** What the user sees after the provider opened. Each story's status lookup answers the same state. */
 const meta: Meta<typeof PurchaseStatus> = {

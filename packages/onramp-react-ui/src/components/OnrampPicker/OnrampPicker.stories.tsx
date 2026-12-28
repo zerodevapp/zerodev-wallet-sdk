@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
-import { OnrampPicker } from './OnrampPicker'
+import { OnrampPicker } from './index'
 
 const meta: Meta<typeof OnrampPicker> = {
   title: 'Onramp/OnrampPicker',

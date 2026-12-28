@@ -1,7 +1,5 @@
-import type { Meta, StoryObj } from '@storybook/react-vite'
+/** Fixtures and a fetch mock for the stories. Not part of the package. */
 import type { OnrampOptions, OnrampQuote } from '@zerodev/data-api-contract'
-import { Screen } from '@zerodev/react-ui'
-import { OnrampForm } from './OnrampForm'
 
 const logoUrls = { light: null, dark: null }
 export const options: OnrampOptions = {
@@ -95,82 +93,14 @@ export function mockApi(answers: Record<string, Answer>) {
   }
 }
 
-const OPTIONS = '/v1/onramp/options'
-const QUOTES = '/v1/onramp/quotes'
+export const OPTIONS = '/v1/onramp/options'
+export const QUOTES = '/v1/onramp/quotes'
 export const SESSION_ID = '0f3b2c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e'
-const SESSIONS = '/v1/onramp/sessions'
+export const SESSIONS = '/v1/onramp/sessions'
 export const STATUS = `${SESSIONS}/${SESSION_ID}`
 /** A purchase that stays unpaid, so the story never leaves the mock. */
-const session = Response.json({
+export const session = Response.json({
   id: SESSION_ID,
   url: 'https://provider.example/pay',
 })
-const waiting = Response.json({ status: 'waiting', transaction: null })
-
-const meta: Meta<typeof OnrampForm> = {
-  title: 'Onramp/OnrampForm',
-  component: OnrampForm,
-  // Fixtures for the status stories, not stories.
-  excludeStories: ['options', 'quote', 'mockApi', 'SESSION_ID', 'STATUS'],
-  parameters: { layout: 'centered' },
-  decorators: [
-    (Story) => (
-      <Screen>
-        <Story />
-      </Screen>
-    ),
-  ],
-  args: {
-    baseUrl: 'https://data-api.example',
-    projectId: 'project',
-    environment: 'sandbox',
-    walletAddress: '0x0f7825ca1fb359e3914b6ce61f370e776c8ca87b',
-  },
-  beforeEach: mockApi({
-    [OPTIONS]: Response.json(options),
-    // The offer follows what was asked for, so every picker change has an answer.
-    [QUOTES]: (body) =>
-      Response.json({ quotes: [{ ...quote, ...(body as object) }] }),
-    [SESSIONS]: session,
-    [STATUS]: waiting,
-  }),
-}
-
-export default meta
-type Story = StoryObj<typeof meta>
-
-export const Default: Story = {}
-
-/** Without `walletAddress` the user pastes one. */
-export const PastedAddress: Story = { args: { walletAddress: undefined } }
-
-/** One token: it is shown, but there is nothing to pick. */
-export const OneToken: Story = {
-  args: {
-    tokens: [
-      {
-        chainId: 42161,
-        address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
-      },
-    ],
-  },
-}
-
-export const AmountTooLow: Story = {
-  beforeEach: mockApi({
-    [OPTIONS]: Response.json(options),
-    [QUOTES]: Response.json(
-      {
-        error: 'The amount is below the minimum of 5.00 USD.',
-        reason: 'amount_too_low',
-      },
-      { status: 400 },
-    ),
-  }),
-}
-
-export const NotAvailable: Story = {
-  beforeEach: mockApi({
-    [OPTIONS]: Response.json({ ...options, paymentMethods: [], tokens: [] }),
-  }),
-}
+export const waiting = Response.json({ status: 'waiting', transaction: null })
