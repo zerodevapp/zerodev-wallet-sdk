@@ -4,7 +4,7 @@ import { Screen } from '@zerodev/react-ui'
 import { OnrampForm } from './OnrampForm'
 
 const logoUrls = { light: null, dark: null }
-const options: OnrampOptions = {
+export const options: OnrampOptions = {
   country: 'US',
   countries: [
     { code: 'KW', name: 'Kuwait', flagUrl: null },
@@ -59,7 +59,7 @@ const options: OnrampOptions = {
     },
   ],
 }
-const quote: OnrampQuote = {
+export const quote: OnrampQuote = {
   provider: 'TRANSAK',
   paymentMethod: 'CREDIT_DEBIT_CARD',
   fiatCurrency: 'USD',
@@ -72,8 +72,10 @@ const quote: OnrampQuote = {
   lowKyc: false,
 }
 
-/** Answers the form's requests, so the stories need no server. */
-function mockApi(answers: Record<string, Response>) {
+type Answer = Response | ((body: unknown) => Response)
+
+/** Answers the form's requests, so the stories need no server. An answer may read the request body. */
+export function mockApi(answers: Record<string, Answer>) {
   return () => {
     const original = window.fetch
     window.fetch = async (input, init) => {
@@ -82,7 +84,10 @@ function mockApi(answers: Record<string, Response>) {
         window.location.href,
       )
       const answer = answers[pathname]
-      return answer ? answer.clone() : original(input, init)
+      if (!answer) return original(input, init)
+      if (answer instanceof Response) return answer.clone()
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
+      return answer(body)
     }
     return () => {
       window.fetch = original
@@ -92,10 +97,21 @@ function mockApi(answers: Record<string, Response>) {
 
 const OPTIONS = '/v1/onramp/options'
 const QUOTES = '/v1/onramp/quotes'
+export const SESSION_ID = '0f3b2c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e'
+const SESSIONS = '/v1/onramp/sessions'
+export const STATUS = `${SESSIONS}/${SESSION_ID}`
+/** A purchase that stays unpaid, so the story never leaves the mock. */
+const session = Response.json({
+  id: SESSION_ID,
+  url: 'https://provider.example/pay',
+})
+const waiting = Response.json({ status: 'waiting', transaction: null })
 
 const meta: Meta<typeof OnrampForm> = {
   title: 'Onramp/OnrampForm',
   component: OnrampForm,
+  // Fixtures for the status stories, not stories.
+  excludeStories: ['options', 'quote', 'mockApi', 'SESSION_ID', 'STATUS'],
   parameters: { layout: 'centered' },
   decorators: [
     (Story) => (
@@ -112,7 +128,11 @@ const meta: Meta<typeof OnrampForm> = {
   },
   beforeEach: mockApi({
     [OPTIONS]: Response.json(options),
-    [QUOTES]: Response.json({ quotes: [quote] }),
+    // The offer follows what was asked for, so every picker change has an answer.
+    [QUOTES]: (body) =>
+      Response.json({ quotes: [{ ...quote, ...(body as object) }] }),
+    [SESSIONS]: session,
+    [STATUS]: waiting,
   }),
 }
 

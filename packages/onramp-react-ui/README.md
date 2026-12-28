@@ -36,7 +36,14 @@ import { OnrampForm } from '@zerodev/onramp-react-ui'
 | `walletAddress` | Where the crypto goes. Omit it to let the user paste an address |
 | `tokens` | Limits the choice: `{ chainId, address }[]`. Native tokens have the zero address |
 
-The form has no frame of its own, so put it inside your own dialog or page.
+The form has no frame of its own, so put it inside a `Screen` from `@zerodev/react-ui`, or your own
+dialog or page. It shows the amount to pay and to receive, the country, payment method and
+destination, and the quote's rate, fees and provider. After the provider opened in a new tab, it
+shows the purchase's progress until the crypto arrived, and offers a retry when the purchase failed.
+The user can start over at any time; a payment already made at the provider is not cancelled by that.
+
+`OnrampPicker` is the form's dropdown. The `pill` variant is the large trigger of the amount cards,
+`inline` the small one of a detail row. Both take the lists from `getOnrampOptions` as they are.
 
 ## Your own UI
 
@@ -86,8 +93,6 @@ const onClick = async () => {
 - `status` is `waiting`, `pending`, `completed` or `failed`. It stays `waiting` when the user gives
   up, and `failed` can still become `completed` when the user tries another card.
 - `tokenAmount` is a decimal string such as `"93.93"`, not base units.
-- `<OnrampPicker />` is the form's dropdown. It takes the countries, payment methods and other
-  lists from `getOnrampOptions` as they are.
 
 ## Errors
 
