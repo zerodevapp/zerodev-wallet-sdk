@@ -8,8 +8,9 @@ import {
   disconnect as wagmiDisconnect,
   reconnect as wagmiReconnect,
 } from '@wagmi/core'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { type Connector, useAccount, useConnectors } from 'wagmi'
+import { useStore } from 'zustand'
 import { useWalletInfo } from '../auth/hooks/useWalletInfo.js'
 import { AuthFlowDismissedError } from '../auth/utils/isCancellationError.js'
 import { isZeroDevWalletConnect } from '../auth/utils/isZeroDevWalletConnect.js'
@@ -24,7 +25,7 @@ import {
   endCompletedAuthFlow,
   kitConnectorOf,
 } from './shared.js'
-import type { KitAdapter, KitConnectParams } from './types.js'
+import type { KitAccountStatus, KitAdapter, KitConnectParams } from './types.js'
 
 /**
  * Open the kit's sign-up flow for an EVM login. The kit connector's connect()
@@ -79,11 +80,19 @@ async function connectEvmWallet({ config }: AdapterContext, wallet: Connector) {
   }
 }
 
-export function connectEvm(
+export async function connectEvm(
   ctx: AdapterContext,
   { wallet }: KitConnectParams<'eip155'> = {},
 ): Promise<void> {
-  return wallet ? connectEvmWallet(ctx, wallet) : openEvmSignUp(ctx)
+  // Counted so the adapter reports this connect as `connecting` even while
+  // a preloaded pairing is pending beside it (see `useEip155Adapter`).
+  const { beginEvmConnect, endEvmConnect } = ctx.store.getState()
+  beginEvmConnect()
+  try {
+    await (wallet ? connectEvmWallet(ctx, wallet) : openEvmSignUp(ctx))
+  } finally {
+    endEvmConnect()
+  }
 }
 
 /**
@@ -142,10 +151,66 @@ export function useEip155Adapter(ctx: AdapterContext): KitAdapter<'eip155'> {
   const connected =
     evm.status === 'connected' ||
     (evm.status === 'connecting' && evm.address !== undefined)
+  // With nothing connected, that preload is still `connecting` to wagmi
+  // until a scan or the proposal's expiry, minutes after the sheet closed
+  // (a Solana-only login closes it too), and nothing can end it sooner: the
+  // provider's pairing abort is a no-op and the proposal settles on expiry
+  // or a wallet's answer only. Once the sheet is closed, with no connect
+  // the kit started still open (`evmConnects`) and none seen starting
+  // elsewhere (`evmConnectObserved`), a pending preload is the only thing
+  // wagmi can be waiting on, and nobody asked for it: disconnected. Open,
+  // the sheet may be showing that QR, and wagmi's word stands.
+  // `authenticated` is closed too: the flow's terminal step renders
+  // nothing.
+  const preloadOnly = useStore(
+    store,
+    (s) =>
+      s.evmPairingPreloads > 0 &&
+      (s.auth.step === null || s.auth.step === 'authenticated') &&
+      s.evmConnects === 0 &&
+      !s.evmConnectObserved,
+  )
+  // wagmi keeps one status for every connector and no list of the connects
+  // pending; it does announce each one's start, on its connector, as a
+  // `connecting` message, and an end only as the status moving on. So a
+  // connect the kit did not start (the host calling wagmi's `connect` on a
+  // wallet of its own, beside a stale preload) is noted when it starts and
+  // forgotten once the status leaves `connecting`. The preload's own start
+  // is left out: it arrives on the WalletConnect connector while a preload
+  // is pending.
+  useEffect(() => {
+    const listeners = connectors.map((connector) => {
+      const onMessage = ({ type }: { type: string }) => {
+        if (type !== 'connecting') return
+        const state = store.getState()
+        if (isZeroDevWalletConnect(connector) && state.evmPairingPreloads > 0)
+          return
+        state.setEvmConnectObserved(true)
+      }
+      connector.emitter.on('message', onMessage)
+      return () => connector.emitter.off('message', onMessage)
+    })
+    const unsubscribe = config.subscribe(
+      (s) => s.status,
+      (status) => {
+        if (status !== 'connecting')
+          store.getState().setEvmConnectObserved(false)
+      },
+    )
+    return () => {
+      for (const off of listeners) off()
+      unsubscribe()
+    }
+  }, [connectors, config, store])
+  const status: KitAccountStatus = connected
+    ? 'connected'
+    : evm.status === 'connecting' && preloadOnly
+      ? 'disconnected'
+      : evm.status
   return useMemo(
     () => ({
       namespace: 'eip155',
-      status: connected ? 'connected' : evm.status,
+      status,
       isConnected: connected,
       isReconnecting: evm.status === 'reconnecting',
       address: evm.address,
@@ -168,6 +233,15 @@ export function useEip155Adapter(ctx: AdapterContext): KitAdapter<'eip155'> {
           store.getState().solana.connection !== null,
         ),
     }),
-    [connected, evm.status, evm.address, walletInfo, connectors, store, config],
+    [
+      connected,
+      status,
+      evm.status,
+      evm.address,
+      walletInfo,
+      connectors,
+      store,
+      config,
+    ],
   )
 }

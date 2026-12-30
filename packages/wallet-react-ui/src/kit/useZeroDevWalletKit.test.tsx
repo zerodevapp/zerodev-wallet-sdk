@@ -22,6 +22,7 @@ type FakeConnector = {
   getKitStore?: () => unknown
   disconnect?: ReturnType<typeof vi.fn>
   emitter?: ReturnType<typeof fakeEmitter>
+  zdWalletConnect?: true
 }
 
 /** The slice of a connector's emitter the kit touches: wagmi's self-connect
@@ -35,6 +36,10 @@ function fakeEmitter() {
     off: (event: string, fn: unknown) => {
       listeners.get(event)?.delete(fn)
     },
+    emit: (event: string, payload: unknown) => {
+      for (const fn of listeners.get(event) ?? [])
+        (fn as (p: unknown) => void)(payload)
+    },
     listenerCount: (event: string) => listeners.get(event)?.size ?? 0,
   }
 }
@@ -46,6 +51,7 @@ const kitConnector: FakeConnector = {
   name: 'ZeroDev',
   type: 'injected',
   getKitStore: () => store,
+  emitter: fakeEmitter(),
 }
 const metamask: FakeConnector = {
   uid: 'mm',
@@ -82,19 +88,44 @@ function makeConfig() {
     current: null as string | null,
     status: 'disconnected' as string,
   }
+  type Subscription = {
+    select: (s: typeof state) => unknown
+    listener: (selected: unknown, previous: unknown) => void
+  }
+  const subscriptions = new Set<Subscription>()
   return {
     connectors: [
       kitConnector,
       metamask,
       rabby,
       phantomExtension,
-      { uid: 'inj', id: 'injected', name: 'Injected', type: 'injected' },
-    ],
+      {
+        uid: 'inj',
+        id: 'injected',
+        name: 'Injected',
+        type: 'injected',
+        emitter: fakeEmitter(),
+      },
+    ] as FakeConnector[],
     state,
     setState: (fn: (s: typeof state) => typeof state) => {
+      const before = [...subscriptions].map((sub) => sub.select(state))
       Object.assign(state, fn(state))
+      ;[...subscriptions].forEach((sub, i) => {
+        const after = sub.select(state)
+        if (!Object.is(after, before[i])) sub.listener(after, before[i])
+      })
     },
-    subscribe: () => () => {},
+    subscribe: (
+      select: Subscription['select'],
+      listener: Subscription['listener'],
+    ) => {
+      const sub = { select, listener }
+      subscriptions.add(sub)
+      return () => {
+        subscriptions.delete(sub)
+      }
+    },
     storage: {
       getItem: async (k: string) => storage.get(k) ?? null,
       setItem: async (k: string, v: unknown) => {
@@ -113,6 +144,12 @@ const account = {
   address: undefined as string | undefined,
   connector: undefined as FakeConnector | undefined,
   isConnected: false,
+}
+
+/** wagmi's status moving, as its own connect action moves it. */
+function setEvmStatus(status: string) {
+  config.setState((s) => ({ ...s, status }))
+  account.status = status
 }
 
 function connectEvm(connector: FakeConnector, address = '0xabc') {
@@ -335,6 +372,132 @@ describe('useZeroDevWalletKit', () => {
     const { result } = render()
     expect(result.current.eip155.isConnected).toBe(false)
     expect(result.current.eip155.status).toBe('connecting')
+  })
+
+  describe('a preloaded WalletConnect pairing', () => {
+    // The sign-up sheet kicks a WalletConnect connect on mount so a QR is
+    // ready; wagmi reports it as `connecting` until a scan or the
+    // proposal's expiry, minutes after the sheet closed.
+    beforeEach(() => {
+      setEvmStatus('connecting')
+      store.getState().beginEvmPairingPreload()
+    })
+
+    it('reads disconnected once the sheet is closed', () => {
+      const { result } = render()
+      expect(result.current.eip155.status).toBe('disconnected')
+      expect(result.current.eip155.isConnected).toBe(false)
+      expect(result.current.isConnected).toBe(false)
+    })
+
+    it('reads connecting while the sheet is open', () => {
+      store.getState().auth.goToStep('sign-up')
+      const { result } = render()
+      expect(result.current.eip155.status).toBe('connecting')
+    })
+
+    it("reads disconnected at the flow's terminal authenticated step, which renders nothing", () => {
+      store.getState().auth.goToStep('sign-up')
+      store.getState().auth.goToStep('authenticated')
+      const { result } = render()
+      expect(result.current.eip155.status).toBe('disconnected')
+    })
+
+    it("reads connecting while a sign-up wallet row's request is open", () => {
+      store.getState().beginEvmConnect()
+      const { result, rerender } = render()
+      expect(result.current.eip155.status).toBe('connecting')
+      act(() => store.getState().endEvmConnect())
+      rerender()
+      expect(result.current.eip155.status).toBe('disconnected')
+    })
+
+    it('reads connecting again once the pairing settles and something else connects', () => {
+      const { result, rerender } = render()
+      expect(result.current.eip155.status).toBe('disconnected')
+      act(() => store.getState().endEvmPairingPreload())
+      rerender()
+      expect(result.current.eip155.status).toBe('connecting')
+    })
+
+    it("reads connecting during the kit's own wallet connect beside it", async () => {
+      let finish = () => {}
+      core.connect.mockImplementationOnce(
+        () =>
+          new Promise<object>((resolve) => {
+            finish = () => resolve({})
+          }),
+      )
+      const { result, rerender } = render()
+      expect(result.current.eip155.status).toBe('disconnected')
+
+      let pending: Promise<void> = Promise.resolve()
+      act(() => {
+        pending = result.current.eip155.connect({ wallet: metamask as never })
+      })
+      rerender()
+      expect(result.current.eip155.status).toBe('connecting')
+
+      // Let the connect reach wagmi's connect (storage and reconnect first).
+      await act(async () => {})
+      await act(async () => {
+        finish()
+        await pending
+      })
+      rerender()
+      expect(result.current.eip155.status).toBe('disconnected')
+    })
+
+    // wagmi announces a connect's start on its connector and nothing at
+    // its end: that is wagmi's status moving on.
+    const startsConnect = (connector: FakeConnector) =>
+      act(() => connector.emitter?.emit('message', { type: 'connecting' }))
+
+    it("reads connecting while a connect the host started on wagmi directly is open beside it, until wagmi's status moves", () => {
+      const { result, rerender } = render()
+      expect(result.current.eip155.status).toBe('disconnected')
+      startsConnect(metamask)
+      rerender()
+      expect(result.current.eip155.status).toBe('connecting')
+      // The wallet declined: wagmi's connect ends on `disconnected`...
+      act(() => setEvmStatus('disconnected'))
+      rerender()
+      expect(result.current.eip155.status).toBe('disconnected')
+      // ...and the preload alone is `connecting` again, which is forgotten.
+      act(() => setEvmStatus('connecting'))
+      rerender()
+      expect(result.current.eip155.status).toBe('disconnected')
+    })
+
+    it("reads connecting while the host drives the kit connector's own connect through wagmi", () => {
+      const { result, rerender } = render()
+      startsConnect(kitConnector)
+      rerender()
+      expect(result.current.eip155.status).toBe('connecting')
+    })
+
+    it("leaves the preload's own start out", () => {
+      const walletConnect: FakeConnector = {
+        uid: 'wc',
+        id: 'walletConnect',
+        name: 'WalletConnect',
+        type: 'walletConnect',
+        zdWalletConnect: true,
+        emitter: fakeEmitter(),
+      }
+      config.connectors = [...config.connectors, walletConnect]
+      const { result, rerender } = render()
+      startsConnect(walletConnect)
+      rerender()
+      expect(result.current.eip155.status).toBe('disconnected')
+    })
+
+    it('never hides a live connection', () => {
+      connectEvm(metamask)
+      account.status = 'connecting'
+      const { result } = render()
+      expect(result.current.eip155.status).toBe('connected')
+    })
   })
 
   it('reflects the wagmi connection as the EVM side', () => {
