@@ -1,5 +1,14 @@
 # @zerodev/wallet-data
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [12a4adc]
+- Updated dependencies [12a4adc]
+  - @zerodev/wallet-core@0.0.10
+  - @zerodev/wallet-react@0.0.14
+
 ## 0.3.0
 
 ### Minor Changes

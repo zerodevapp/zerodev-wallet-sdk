@@ -1,5 +1,12 @@
 # @zerodev/smart-routing-address-react-ui
 
+## 0.0.10
+
+### Patch Changes
+
+- Updated dependencies [12a4adc]
+  - @zerodev/react-ui@0.1.2
+
 ## 0.0.9
 
 ### Patch Changes

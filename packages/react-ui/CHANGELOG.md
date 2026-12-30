@@ -1,5 +1,11 @@
 # @zerodev/react-ui
 
+## 0.1.2
+
+### Patch Changes
+
+- 12a4adc: fix: the `xTwitter` icon is a vector that takes the current text colour, instead of an embedded bitmap.
+
 ## 0.1.1
 
 ### Patch Changes
