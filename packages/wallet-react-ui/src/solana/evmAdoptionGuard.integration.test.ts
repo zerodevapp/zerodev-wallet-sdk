@@ -12,7 +12,7 @@ import type { EIP1193Provider } from 'viem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createConfig, createStorage, http } from 'wagmi'
 import { mainnet } from 'wagmi/chains'
-import { injected, mock } from 'wagmi/connectors'
+import { injected } from 'wagmi/connectors'
 import {
   detachEvmConnection,
   guardDormantEvmSide,
@@ -22,11 +22,25 @@ import {
 
 const ACCOUNT = '0x0000000000000000000000000000000000000001' as const
 
+/**
+ * A config whose one connector is an installed extension's EIP-6963 one, the
+ * only kind of connector that adopts a site on its own and the only kind the
+ * guard detaches; a `mock()` or SDK connector is a session the host opened.
+ */
 function realConfig() {
   const backing = new Map<string, string>()
   const config = createConfig({
     chains: [mainnet],
-    connectors: [mock({ accounts: [ACCOUNT] })],
+    connectors: [
+      injected({
+        target: {
+          id: 'io.metamask',
+          name: 'MetaMask',
+          provider: fakeProvider() as unknown as EIP1193Provider,
+        },
+      }),
+    ],
+    multiInjectedProviderDiscovery: false,
     transports: { [mainnet.id]: http() },
     storage: createStorage({
       storage: {
