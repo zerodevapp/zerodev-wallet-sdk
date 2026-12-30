@@ -1,5 +1,11 @@
 # @zerodev/wallet-core
 
+## 0.0.10
+
+### Patch Changes
+
+- 12a4adc: feat: `getOAuthLoginUrl` accepts `provider: 'x'`, which fetches the X login URL.
+
 ## 0.0.9
 
 ### Patch Changes

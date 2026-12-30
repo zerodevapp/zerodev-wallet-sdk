@@ -1,5 +1,21 @@
 # @zerodev/wallet-react-ui
 
+## 0.3.1
+
+### Patch Changes
+
+- b788ddf: `useZeroDevWalletKit().eip155.status` no longer reads `connecting` for minutes after the sign-up sheet closes without an EVM connection. The sheet preloads a WalletConnect pairing so a QR is ready, and wagmi reports that pending connect as `connecting` until a scan or the proposal's expiry; a host that connected a Solana wallet only, or just closed the sheet, read the EVM side as connecting all that while. With the sheet closed and no other connect open, a pending preload now reads as `disconnected`. A connect open beside it still reads `connecting`: one the kit started (its own, the kit connector's with the sign-up flow it opens, a sign-up wallet row's) for as long as it runs, and one the host started on wagmi directly until wagmi's status moves on.
+- 6accc61: A multichain wallet's two registrations, the EIP-6963 connector and the Wallet Standard wallet, are paired by name or by the wallet guide's `solanaName`, the name a wallet registers under on Solana when it differs from its EIP-6963 one. Trust Wallet, which announces as "Trust Wallet" and registers as "Trust", was listed as two wallets and, on Disconnect (EVM), was asked to revoke the site, which ended its Solana session too; it now reads as one row and its EVM side is detached without a revoke. Only an EIP-6963 connector pairs with a Solana wallet: a WalletConnect or SDK session named like one keeps its own disconnect.
+- e106beb: The passkey, Google and email sign-up units render nothing while the embedded wallet is signed in, and a divider hides itself when nothing renders above or below it or when it follows another divider. A sign-up sheet opened over a live session, to add a Solana wallet for instance, no longer offers a second login that would re-authenticate over it. In the EVM-only installed-wallets list a wallet that is already connected reads as CONNECTED and is not connectable, as it already was in the multichain list.
+- 12a4adc: feat: `SignUp.X`, an X login row for a composed sign-up page. `SignUp.Default` does not include it, because the project needs its own verified X app. Like the other embedded-wallet rows, it renders nothing while the embedded wallet is signed in. The `AuthMethod` type includes `'x'`.
+- Updated dependencies [12a4adc]
+- Updated dependencies [12a4adc]
+- Updated dependencies [12a4adc]
+  - @zerodev/wallet-core@0.0.10
+  - @zerodev/react-ui@0.1.2
+  - @zerodev/wallet-react@0.0.14
+  - @zerodev/wallet-data@0.3.1
+
 ## 0.3.0
 
 ### Minor Changes
