@@ -39,6 +39,13 @@ vi.mock('@zerodev/wallet-react', () => ({
   }),
 }))
 
+const { connections } = vi.hoisted(() => ({
+  connections: [] as { connector: { id: string } }[],
+}))
+vi.mock('wagmi', () => ({
+  useConnections: () => connections,
+}))
+
 vi.mock('../../hooks/useAuth', () => ({
   useAuth: () => ({ goToStep: vi.fn() }),
 }))
@@ -58,5 +65,31 @@ describe('SignUpX terms gate', () => {
     fireEvent.click(screen.getByText('X'))
     expect(authenticateOAuth).toHaveBeenCalledOnce()
     expect(authenticateOAuth).toHaveBeenCalledWith({ provider: 'x' })
+  })
+})
+
+describe('SignUpX while the embedded wallet is signed in', () => {
+  afterEach(() => {
+    connections.length = 0
+  })
+
+  it('renders nothing, so the sheet cannot start a second login', () => {
+    connections.push({ connector: { id: 'zerodev-wallet' } })
+    render(
+      <SignUp>
+        <SignUp.X />
+      </SignUp>,
+    )
+    expect(screen.queryByText('X')).toBeNull()
+  })
+
+  it('renders with an external wallet connected', () => {
+    connections.push({ connector: { id: 'io.metamask' } })
+    render(
+      <SignUp>
+        <SignUp.X />
+      </SignUp>,
+    )
+    expect(screen.queryByText('X')).not.toBeNull()
   })
 })

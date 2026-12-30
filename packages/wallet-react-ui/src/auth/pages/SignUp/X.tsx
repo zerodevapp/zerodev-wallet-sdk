@@ -7,7 +7,8 @@ import { useReportPending, useSignUpContext } from './context'
 /** "X" OAuth row. */
 export function SignUpX() {
   const { goToStep } = useAuth()
-  const { authPending, guardAgreement, setError } = useSignUpContext()
+  const { authPending, embeddedSignedIn, guardAgreement, setError } =
+    useSignUpContext()
 
   const { mutateAsync: authenticateOAuth, isPending } = useAuthenticateOAuth({
     mutation: {
@@ -17,6 +18,10 @@ export function SignUpX() {
     },
   })
   useReportPending(isPending)
+
+  // Signed in already: offering this login again would run a second
+  // authentication over the live session (hooks above stay unconditional).
+  if (embeddedSignedIn) return null
 
   const handleClick = async () => {
     if (authPending) return
