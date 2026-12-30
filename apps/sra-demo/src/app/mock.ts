@@ -89,12 +89,52 @@ export function savePastDeposits(deposits: MockDeposit[]): void {
   }
 }
 
+type PurchaseListener = (status: string, transactionHash?: string) => void
+
+/** When the user pretended to pay for the open purchase. */
+let paidAt: number | null = null
+let onPurchaseStatus: PurchaseListener | null = null
+
+/** Reports every status the widget receives for its open purchase. */
+export function watchPurchase(listener: PurchaseListener | null): void {
+  onPurchaseStatus = listener
+}
+
+/** Plays a paid purchase without going through the provider. */
+export function simulatePurchase(): void {
+  paidAt = Date.now()
+}
+
 export function installMockFetch(): void {
   if (typeof window === 'undefined' || nativeFetch) return
   nativeFetch = window.fetch.bind(window)
   window.fetch = async (input, init) => {
     const body = typeof init?.body === 'string' ? init.body : ''
     const passthrough = nativeFetch as typeof globalThis.fetch
+    const url = String(input instanceof Request ? input.url : input)
+    // A new purchase starts unpaid.
+    if (url.endsWith('/v1/onramp/sessions')) paidAt = null
+    if (url.includes('/v1/onramp/sessions/')) {
+      const response = !paidAt
+        ? await passthrough(input, init)
+        : Date.now() - paidAt < 5000
+          ? Response.json({ status: 'pending', transaction: null })
+          : Response.json({
+              status: 'completed',
+              transaction: { transactionHash: randomHash() },
+            })
+      const session = await response
+        .clone()
+        .json()
+        .catch(() => null)
+      if (session?.status) {
+        onPurchaseStatus?.(
+          session.status,
+          session.transaction?.transactionHash ?? undefined,
+        )
+      }
+      return response
+    }
 
     if (body.includes(STATUS_METHOD)) {
       if (errorMode === 'polling-failed') {
@@ -152,6 +192,7 @@ export function uninstallMockFetch(): void {
   window.fetch = nativeFetch
   nativeFetch = null
   current = []
+  paidAt = null
   errorMode = 'none'
   sponsored = false
 }
@@ -206,12 +247,14 @@ export type MockSimulationParams = {
   feeAmount: string
   destChainId: number
   outputToken: string
+  /** Defaults to a random one. */
+  depositHash?: string | undefined
 }
 
 /** A single simulation shares one deposit hash across stages so the widget
  * keeps tracking the same row while bridge/execution fields fill in. */
 export function createSimulation(params: MockSimulationParams) {
-  const depositHash = randomHash()
+  const depositHash = params.depositHash ?? randomHash()
   const bridgeHash = randomHash()
   const execHash = randomHash()
 

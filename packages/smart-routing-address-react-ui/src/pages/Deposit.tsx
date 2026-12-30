@@ -1,5 +1,4 @@
 import {
-  ArrowCardPair,
   cn,
   DataRow,
   Icon,
@@ -11,12 +10,12 @@ import {
   SelectTrigger,
   Text,
   TokenListItem,
-  Tooltip,
   WrappedPressable,
   Wrapper,
 } from '@zerodev/react-ui'
 import type { DepositedToken, TOKEN_TYPE } from '@zerodev/smart-routing-address'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { base } from 'viem/chains'
 import { AddressDisplay } from '../components/AddressDisplay'
 import { ErrorRetryCard } from '../components/ErrorRetryCard'
 import {
@@ -28,25 +27,26 @@ import {
 import { FEE_INFO } from '../components/FeeBreakdown/feeInfo'
 import { LoadingCard } from '../components/LoadingCard'
 import { PendingDeposits } from '../components/PendingDeposits'
-import { DEFAULT_FILL_TIME_SECONDS } from '../constants'
+import { DEFAULT_FILL_TIME_SECONDS, DEFAULT_SOURCE_TOKENS } from '../constants'
 import { useSmartRoutingAddressContext } from '../context/SmartRoutingAddressContext'
 import { useDepositStatus } from '../hooks/useDepositStatus'
 import { useNewDeposits } from '../hooks/useNewDeposits'
 import { useProviderFees } from '../hooks/useProviderFees'
-import { CHAIN_ICONS, PROVIDER_ICONS, TOKEN_ICONS } from '../iconAssets'
+import { CHAIN_ICONS, TOKEN_ICONS } from '../iconAssets'
 import type { SourceToken } from '../types'
 import {
   getSourceTokenSymbol,
   resolveDestChain,
   sourceTokensFromFees,
 } from '../utils/config'
-import { findFeeData, resolveTokenAddress } from '../utils/fees'
+import { decimalFee, findFeeData, resolveTokenAddress } from '../utils/fees'
 import {
   formatDisplayAmount,
   formatDuration,
   formatSlippage,
 } from '../utils/format'
 import { buildFeeBreakdown } from '../utils/providerFees'
+import { Buy } from './Buy'
 
 export interface DepositProps {
   onQrClick?: () => void
@@ -58,23 +58,25 @@ export interface DepositProps {
   onSelectDeposit?: (deposit: DepositedToken) => void
 }
 
-const SUBTITLE =
-  "Send any supported token from any network. We'll swap & bridge it directly to your account, ready to use."
-
 // The two picker panels span the full pill row (Figma "Send" layout), not
 // just the trigger cell each Select lives in. Trigger width = half the row
 // minus half the 4px gap, so full-row width = trigger * 2 + 4px.
-const FULL_ROW_PANEL_STYLE = {
-  width: 'calc(var(--radix-select-trigger-width) * 2 + 4px)',
-}
+const FULL_ROW_PANEL_STYLE = { width: 240 }
 
 export function Deposit({
   onQrClick,
   onViewPastDeposits,
   onSelectDeposit,
 }: DepositProps) {
-  const { config, addressState, recipient, retry, setActiveRoute } =
-    useSmartRoutingAddressContext()
+  const {
+    config,
+    setTargetChainId,
+    addressState,
+    recipient,
+    retry,
+    setActiveRoute,
+  } = useSmartRoutingAddressContext()
+  const [mode, setMode] = useState<'send' | 'buy'>('send')
   const [feeOpen, setFeeOpen] = useState(false)
   const [retrying, setRetrying] = useState(false)
 
@@ -89,6 +91,15 @@ export function Deposit({
     [estimatedFees],
   )
 
+  // What can arrive on the destination chain, whatever routes exist today.
+  const destTokens = useMemo(
+    () =>
+      DEFAULT_SOURCE_TOKENS.filter(
+        (token) => token.chain.id === config.targetChainId,
+      ),
+    [config.targetChainId],
+  )
+
   // Track the user's picker selection. `null` means "no explicit choice yet" —
   // an effect below seeds it to the first routable option once srcTokens land.
   const [selectedTokenType, setSelectedTokenType] = useState<TOKEN_TYPE | null>(
@@ -96,36 +107,43 @@ export function Deposit({
   )
   const [selectedChainId, setSelectedChainId] = useState<number | null>(null)
 
-  // Seed picker state from the first routable option as soon as srcTokens
-  // arrive. Also re-seeds if a stale selection becomes unroutable.
+  // Keep the token when the new destination has it, otherwise prefer USDC.
   useEffect(() => {
-    if (srcTokens.length === 0) return
-    const currentValid = srcTokens.some(
-      (t) =>
-        t.tokenType === selectedTokenType && t.chain.id === selectedChainId,
+    if (destTokens.some((t) => t.tokenType === selectedTokenType)) return
+    const next = destTokens.find((t) => t.tokenType === 'USDC') ?? destTokens[0]
+    setSelectedTokenType(next?.tokenType ?? null)
+  }, [destTokens, selectedTokenType])
+
+  // Send from Base, or the cheapest other chain, until the user picks one.
+  useEffect(() => {
+    const options = srcTokens.filter((t) => t.tokenType === selectedTokenType)
+    if (options.length === 0) return
+    if (options.some((t) => t.chain.id === selectedChainId)) return
+    const fee = (t: SourceToken) => {
+      const data = findFeeData(estimatedFees, t.chain.id, t.tokenType)
+      return data ? decimalFee(data) : Infinity
+    }
+    const cheapest = options
+      .filter((t) => t.chain.id !== config.targetChainId)
+      .sort((a, b) => fee(a) - fee(b))[0]
+    const familiar = options.find(
+      (t) => t.chain.id === base.id && t.chain.id !== config.targetChainId,
     )
-    if (currentValid) return
-    // Prefer to keep the token, swap the chain to one that's available for it.
-    const forSameToken = srcTokens.find(
-      (t) => t.tokenType === selectedTokenType,
-    )
-    const fallback = forSameToken ?? srcTokens[0]
-    if (!fallback) return
-    setSelectedTokenType(fallback.tokenType)
-    setSelectedChainId(fallback.chain.id)
-  }, [srcTokens, selectedTokenType, selectedChainId])
+    setSelectedChainId((familiar ?? cheapest ?? options[0])?.chain.id ?? null)
+  }, [
+    srcTokens,
+    selectedTokenType,
+    selectedChainId,
+    estimatedFees,
+    config.targetChainId,
+  ])
 
   const source: SourceToken | null = useMemo(() => {
-    if (!selectedTokenType || selectedChainId === null) {
-      return srcTokens[0] ?? null
-    }
     return (
       srcTokens.find(
         (t) =>
           t.tokenType === selectedTokenType && t.chain.id === selectedChainId,
-      ) ??
-      srcTokens[0] ??
-      null
+      ) ?? null
     )
   }, [srcTokens, selectedTokenType, selectedChainId])
 
@@ -145,7 +163,8 @@ export function Deposit({
   // Widget's default actions forward the deposited token, so the destination
   // token equals the source token — one symbol and logo serve both cards.
   // Only the chain differs, hence the source/dest split below.
-  const tokenSymbol = source ? getSourceTokenSymbol(source) : undefined
+  const destToken = destTokens.find((t) => t.tokenType === selectedTokenType)
+  const tokenSymbol = destToken ? getSourceTokenSymbol(destToken) : undefined
   const tokenLogo = tokenSymbol
     ? TOKEN_ICONS[tokenSymbol.toUpperCase()]
     : undefined
@@ -193,21 +212,6 @@ export function Deposit({
     })
   }, [source, feeData, tokenSymbol, setActiveRoute])
 
-  // Deduped list of routable token types — the token picker's rows. Chain
-  // count per token drives the subtitle. Kept as SourceToken (not a bespoke
-  // dropdown-item shape) so the render below can call the same helpers used
-  // for the trigger.
-  const uniqueTokens = useMemo(() => {
-    const seen = new Set<TOKEN_TYPE>()
-    const out: SourceToken[] = []
-    for (const token of srcTokens) {
-      if (seen.has(token.tokenType)) continue
-      seen.add(token.tokenType)
-      out.push(token)
-    }
-    return out
-  }, [srcTokens])
-
   // Chains that carry the currently-selected token — the chain picker's rows.
   const availableChains = useMemo(() => {
     if (!selectedTokenType) return []
@@ -238,7 +242,7 @@ export function Deposit({
     ? `${breakdown.totalText ?? ''}|${breakdown.ratePct ?? ''}|${breakdown.flatUsd ?? ''}`
     : ''
 
-  const pickerDisabled = uniqueTokens.length === 0
+  const pickerDisabled = availableChains.length === 0
   const sourceChainName = source?.chain.name
 
   // Error surfaces the retry card handles. Only one is shown at a time,
@@ -247,7 +251,10 @@ export function Deposit({
   // erroring after we already have an address. `hasLoaded` gates the polling
   // case so first-load latency isn't mistaken for an error.
   const addressError = addressState.status === 'error'
-  const noRoutesError = !!success && srcTokens.length === 0
+  const noRoutesError =
+    !!success &&
+    !!selectedTokenType &&
+    !srcTokens.some((t) => t.tokenType === selectedTokenType)
   const pollingError = !!address && !!depositsError && hasLoaded
   const errorMessage = addressError
     ? 'Failed to create deposit address...'
@@ -285,240 +292,170 @@ export function Deposit({
     // content filling the viewport while letting tall content grow so the
     // bottom padding is honoured.
     <div className="zd:flex zd:min-h-full zd:w-full zd:flex-col zd:items-center zd:gap-4 zd:pt-4 zd:pb-6">
-      <Text className="zd:w-full zd:text-center">{SUBTITLE}</Text>
-
       <div className="zd:relative zd:flex zd:w-full zd:flex-1 zd:flex-col zd:gap-2">
-        <ArrowCardPair
-          topCard={
-            <Wrapper
-              variant="ghost"
-              className="zd:relative zd:flex zd:w-full zd:flex-col zd:rounded-2xl zd:p-1"
-            >
-              <CardTitle>Send</CardTitle>
-              <PillRow
-                left={
-                  <Select
-                    value={selectedTokenType ?? ''}
-                    onValueChange={(id) =>
-                      setSelectedTokenType(id as TOKEN_TYPE)
-                    }
-                    disabled={pickerDisabled}
-                  >
-                    <SelectTrigger asChild>
-                      <Pill
-                        label={tokenSymbol ?? ''}
-                        {...(tokenLogo && { logoUri: tokenLogo })}
-                        disabled={pickerDisabled}
-                        loading={!tokenSymbol}
-                        trailingIcon={!pickerDisabled && <SelectIcon />}
-                      />
-                    </SelectTrigger>
-                    <SelectContent align="start" style={FULL_ROW_PANEL_STYLE}>
-                      {uniqueTokens.map((token, i) => {
-                        const symbol = getSourceTokenSymbol(token)
-                        const chainCount = srcTokens.filter(
-                          (t) => t.tokenType === token.tokenType,
-                        ).length
-                        const logo = TOKEN_ICONS[symbol.toUpperCase()]
-                        return (
-                          <SelectItem
-                            key={token.tokenType}
-                            value={token.tokenType}
-                            textValue={symbol}
-                            className="zd:p-0"
-                          >
-                            <TokenListItem
-                              symbol={symbol}
-                              subtitle={`${chainCount} network${chainCount === 1 ? '' : 's'}`}
-                              {...(logo && { imageSource: logo })}
-                            />
-                            {i === 0 && (
-                              <span className="zd:absolute zd:top-1/2 zd:right-3 zd:-translate-y-1/2 zd:inline-flex zd:items-center zd:rounded-full zd:bg-success-subtle zd:px-2 zd:py-1 zd:text-body3 zd:text-success-primary zd:pointer-events-none">
-                                Recommended
-                              </span>
-                            )}
-                          </SelectItem>
-                        )
-                      })}
-                    </SelectContent>
-                  </Select>
-                }
-                right={
-                  <Select
-                    value={
-                      selectedChainId !== null ? String(selectedChainId) : ''
-                    }
-                    onValueChange={(id) => setSelectedChainId(Number(id))}
-                    disabled={pickerDisabled}
-                  >
-                    <SelectTrigger asChild>
-                      <Pill
-                        label={sourceChainName ?? ''}
-                        {...(sourceChainLogo && { logoUri: sourceChainLogo })}
-                        disabled={pickerDisabled}
-                        loading={!sourceChainName}
-                        trailingIcon={!pickerDisabled && <SelectIcon />}
-                      />
-                    </SelectTrigger>
-                    <SelectContent align="end" style={FULL_ROW_PANEL_STYLE}>
-                      {availableChains.map((token) => {
-                        const logo = CHAIN_ICONS[token.chain.id]
-                        return (
-                          <SelectItem
-                            key={token.chain.id}
-                            value={String(token.chain.id)}
-                            textValue={token.chain.name}
-                            className="zd:p-0"
-                          >
-                            <TokenListItem
-                              symbol={token.chain.name}
-                              iconVariant="network"
-                              {...(logo && { imageSource: logo })}
-                            />
-                          </SelectItem>
-                        )
-                      })}
-                    </SelectContent>
-                  </Select>
-                }
+        <Wrapper
+          variant="ghost"
+          className="zd:flex zd:w-full zd:shrink-0 zd:flex-col zd:rounded-2xl zd:p-1"
+        >
+          <CardTitle>Arrives as</CardTitle>
+          <PillRow
+            left={
+              <PillSelect
+                label="Token"
+                value={selectedTokenType ?? ''}
+                text={tokenSymbol}
+                logo={tokenLogo}
+                onChange={(id) => setSelectedTokenType(id as TOKEN_TYPE)}
+                items={destTokens.map((token) => {
+                  const symbol = getSourceTokenSymbol(token)
+                  return {
+                    value: token.tokenType,
+                    text: symbol,
+                    logo: TOKEN_ICONS[symbol.toUpperCase()],
+                  }
+                })}
+                align="start"
               />
-              <div className="zd:flex zd:w-full zd:flex-col zd:items-start zd:gap-2 zd:px-2 zd:py-4">
-                <DataRow
-                  label="Max slippage"
-                  value={slippage}
-                  info
-                  infoTooltip={FEE_INFO.maxSlippage}
-                  trailing={
-                    breakdown?.provider &&
-                    PROVIDER_ICONS[breakdown.provider] ? (
+            }
+            right={
+              <PillSelect
+                label="Destination chain"
+                value={String(config.targetChainId)}
+                text={destChain.name}
+                logo={destChainLogo}
+                onChange={(id) => setTargetChainId(Number(id))}
+                items={DESTINATION_CHAINS.map((chain) => ({
+                  value: String(chain.id),
+                  text: chain.name,
+                  logo: CHAIN_ICONS[chain.id],
+                }))}
+                align="end"
+                network
+              />
+            }
+          />
+        </Wrapper>
+
+        {config.onramp && (
+          <Wrapper className="zd:flex zd:w-full zd:shrink-0 zd:gap-1 zd:rounded-2xl zd:p-1">
+            <Tab active={mode === 'send'} onClick={() => setMode('send')}>
+              Send crypto
+            </Tab>
+            <Tab active={mode === 'buy'} onClick={() => setMode('buy')}>
+              Buy with card
+            </Tab>
+          </Wrapper>
+        )}
+
+        {mode === 'buy' && config.onramp && selectedTokenType && tokenSymbol ? (
+          <Buy
+            key={`${config.targetChainId}-${selectedTokenType}`}
+            onramp={config.onramp}
+            tokenType={selectedTokenType}
+            symbol={tokenSymbol}
+            destChain={destChain}
+            recipient={recipient}
+            depositAddress={address}
+            estimatedFees={estimatedFees}
+            deposits={deposits}
+            onRoute={setActiveRoute}
+          />
+        ) : (
+          <Wrapper
+            variant="ghost"
+            className="zd:relative zd:flex zd:w-full zd:shrink-0 zd:flex-col zd:gap-2 zd:rounded-2xl zd:p-1"
+          >
+            <CardTitle>Send from</CardTitle>
+            <PillSelect
+              label="Source chain"
+              value={selectedChainId !== null ? String(selectedChainId) : ''}
+              text={sourceChainName}
+              logo={sourceChainLogo}
+              onChange={(id) => setSelectedChainId(Number(id))}
+              items={availableChains.map(({ chain }) => ({
+                value: String(chain.id),
+                text: chain.name,
+                logo: CHAIN_ICONS[chain.id],
+              }))}
+              disabled={pickerDisabled}
+              align="end"
+              network
+            />
+            <div className="zd:flex zd:w-full zd:flex-col zd:items-start zd:gap-1 zd:px-2">
+              <DataRow
+                label="Estimated fee"
+                value={
+                  breakdown ? (
+                    <FeeDisclosureButton
+                      open={feeOpen}
+                      onToggle={() => setFeeOpen((prev) => !prev)}
+                    >
                       <LiveValue
                         loading={providerFees.loading}
-                        flashKey={breakdown.provider}
+                        flashKey={feeFlashKey}
                       >
-                        <Tooltip content={`Quoted via ${breakdown.provider}`}>
-                          <button
-                            type="button"
-                            aria-label={`Quoted via ${breakdown.provider}`}
-                            className="zd:inline-flex zd:items-center zd:justify-center zd:cursor-help zd:outline-none zd:bg-transparent"
-                          >
-                            <img
-                              src={PROVIDER_ICONS[breakdown.provider]}
-                              alt=""
-                              aria-hidden
-                              className="zd:size-4 zd:shrink-0 zd:rounded-[4px] zd:object-cover"
-                            />
-                          </button>
-                        </Tooltip>
+                        <FeeSummary breakdown={breakdown} />
                       </LiveValue>
-                    ) : null
-                  }
-                />
-                <DataRow
-                  label="Estimated fee"
-                  value={
-                    breakdown ? (
-                      // The whole value (summary + chevron) toggles the
-                      // breakdown, not just the arrow.
-                      <FeeDisclosureButton
-                        open={feeOpen}
-                        onToggle={() => setFeeOpen((prev) => !prev)}
-                      >
-                        <LiveValue
-                          loading={providerFees.loading}
-                          flashKey={feeFlashKey}
-                        >
-                          <FeeSummary breakdown={breakdown} />
-                        </LiveValue>
-                      </FeeDisclosureButton>
-                    ) : (
-                      // Match Min deposit's skeleton so both loading
-                      // affordances share one visual language.
-                      <div className="zd:h-3.5 zd:w-20 zd:rounded-md zd:bg-inverse-hover zd:animate-skel-pulse" />
-                    )
-                  }
-                  info
-                  infoTooltip={FEE_INFO.estimatedFee}
-                />
-                {feeOpen && breakdown && (
-                  <FeeBreakdownRows breakdown={breakdown} />
-                )}
-              </div>
-            </Wrapper>
-          }
-          bottomCard={
-            <Wrapper
-              variant="ghost"
-              className="zd:relative zd:flex zd:w-full zd:flex-col zd:gap-2 zd:rounded-2xl zd:p-1"
-            >
-              <CardTitle>Arrives as</CardTitle>
-              <PillRow
-                left={
-                  <Pill
-                    label={tokenSymbol ?? ''}
-                    {...(tokenLogo && { logoUri: tokenLogo })}
-                    disabled
-                    loading={!tokenSymbol}
-                  />
-                }
-                right={
-                  <Pill
-                    label={destChain.name}
-                    {...(destChainLogo && { logoUri: destChainLogo })}
-                    disabled
-                    loading={!tokenSymbol}
-                  />
-                }
-              />
-              <div className="zd:flex zd:w-full zd:flex-col zd:items-start zd:px-2">
-                <DataRow
-                  label="Ready in"
-                  value={fillTime}
-                  info
-                  infoTooltip={FEE_INFO.readyIn}
-                />
-              </div>
-              <AddressDisplay
-                status={addressState.status}
-                address={address}
-                onQrClick={onQrClick}
-              />
-              {address && <CopyAddressButton address={address} />}
-              {errorMessage && (
-                <ErrorRetryCard
-                  message={errorMessage}
-                  onRetry={handleRetry}
-                  busy={retrying}
-                />
-              )}
-              <DataRow
-                label="Min deposit"
-                value={
-                  minDepositAmount ?? (
-                    // Match PillSkeleton's greyish pulse so all loading
-                    // affordances in this card share one visual language.
-                    // `<output>` gets an implicit `role="status"` — biome's
-                    // `useSemanticElements` prefers it over `<div role>`.
-                    // `aria-busy` + `aria-label` so screen readers hear
-                    // "loading" instead of landing on an empty region.
-                    <output
-                      aria-busy="true"
-                      aria-label="Loading minimum deposit"
-                      className="zd:block zd:h-3.5 zd:w-20 zd:rounded-md zd:bg-inverse-hover zd:animate-skel-pulse"
-                    />
+                    </FeeDisclosureButton>
+                  ) : (
+                    <div className="zd:h-3.5 zd:w-20 zd:rounded-md zd:bg-inverse-hover zd:animate-skel-pulse" />
                   )
                 }
                 info
-                infoTooltip={FEE_INFO.minDeposit}
-                variant="warning"
+                infoTooltip={FEE_INFO.estimatedFee}
               />
-            </Wrapper>
-          }
-        />
+              {feeOpen && breakdown && (
+                <FeeBreakdownRows breakdown={breakdown} />
+              )}
+              <DataRow
+                label="Max slippage"
+                value={slippage}
+                info
+                infoTooltip={FEE_INFO.maxSlippage}
+              />
+              <DataRow
+                label="Ready in"
+                value={fillTime}
+                info
+                infoTooltip={FEE_INFO.readyIn}
+              />
+            </div>
+            <AddressDisplay
+              status={addressState.status}
+              address={address}
+              onQrClick={onQrClick}
+            />
+            {address && <CopyAddressButton address={address} />}
+            {errorMessage && (
+              <ErrorRetryCard
+                message={errorMessage}
+                onRetry={handleRetry}
+                busy={retrying}
+              />
+            )}
+            <DataRow
+              label="Min deposit"
+              value={
+                minDepositAmount ?? (
+                  <output
+                    aria-busy="true"
+                    aria-label="Loading minimum deposit"
+                    className="zd:block zd:h-3.5 zd:w-20 zd:rounded-md zd:bg-inverse-hover zd:animate-skel-pulse"
+                  />
+                )
+              }
+              info
+              infoTooltip={FEE_INFO.minDeposit}
+              variant="warning"
+            />
+          </Wrapper>
+        )}
 
         {/* Deposit watching only makes sense once the address exists —
             while creation is loading (or failed) there is nothing to watch,
             so neither card renders. */}
         {address &&
+          mode === 'send' &&
           (newDeposits.length > 0 ? (
             <PendingDeposits
               deposits={newDeposits}
@@ -634,6 +571,89 @@ function PastDepositsRow({ count }: { count: number }) {
   )
 }
 
+/** Every chain with a token that can arrive there. */
+const DESTINATION_CHAINS = [
+  ...new Map(DEFAULT_SOURCE_TOKENS.map(({ chain }) => [chain.id, chain])),
+].map(([, chain]) => chain)
+
+function Tab({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  children: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        'zd:h-11 zd:flex-1 zd:cursor-pointer zd:rounded-xl zd:transition-colors',
+        active && 'zd:bg-bright-primary',
+      )}
+    >
+      <Text className={cn('zd:text-body1', !active && 'zd:opacity-60')}>
+        {children}
+      </Text>
+    </button>
+  )
+}
+
+function PillSelect({
+  label,
+  value,
+  text,
+  logo,
+  items,
+  onChange,
+  disabled = false,
+  align,
+  network = false,
+}: {
+  label: string
+  value: string
+  text: string | undefined
+  logo: string | undefined
+  items: { value: string; text: string; logo: string | undefined }[]
+  onChange: (value: string) => void
+  disabled?: boolean
+  align: 'start' | 'end'
+  network?: boolean
+}) {
+  return (
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger asChild aria-label={label}>
+        <Pill
+          label={text ?? ''}
+          {...(logo && { logoUri: logo })}
+          disabled={disabled}
+          loading={!text}
+          trailingIcon={!disabled && <SelectIcon />}
+        />
+      </SelectTrigger>
+      <SelectContent align={align} style={FULL_ROW_PANEL_STYLE}>
+        {items.map((item) => (
+          <SelectItem
+            key={item.value}
+            value={item.value}
+            textValue={item.text}
+            className="zd:p-0"
+          >
+            <TokenListItem
+              symbol={item.text}
+              {...(network && { iconVariant: 'network' as const })}
+              {...(item.logo && { imageSource: item.logo })}
+            />
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 function CardTitle({ children }: { children: string }) {
   return (
     <div className={cn('zd:flex zd:items-center zd:px-2 zd:py-3')}>
@@ -651,8 +671,8 @@ function PillRow({
 }) {
   return (
     <div className="zd:flex zd:w-full zd:items-start zd:gap-1">
-      <div className="zd:min-w-0 zd:flex-1">{left}</div>
-      <div className="zd:min-w-0 zd:flex-1">{right}</div>
+      <div className="zd:min-w-0 zd:flex-5">{left}</div>
+      <div className="zd:min-w-0 zd:flex-6">{right}</div>
     </div>
   )
 }

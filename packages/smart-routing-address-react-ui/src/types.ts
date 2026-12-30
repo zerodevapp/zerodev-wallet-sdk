@@ -1,3 +1,4 @@
+import type { OnrampConfig } from '@zerodev/onramp-react-ui'
 import type {
   CreateSmartRoutingAddressParams,
   DepositedToken,
@@ -46,6 +47,8 @@ export type SmartRoutingAddressConfig = {
   slippage: number
   /** Override the smart routing address server root URL */
   baseUrl?: string
+  /** Adds "Buy with card" to the deposit screen. Omit to hide it. */
+  onramp?: OnrampConfig | undefined
 }
 
 export type AddressState =

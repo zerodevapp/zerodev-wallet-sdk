@@ -8,16 +8,8 @@ import {
   useSmartRoutingAddress,
 } from '@zerodev/smart-routing-address-react-ui'
 import { useEffect, useMemo, useState } from 'react'
-import type { Chain } from 'viem'
 import { type Address, isAddress } from 'viem'
-import {
-  arbitrum,
-  base,
-  mainnet,
-  optimism,
-  polygon,
-  robinhood,
-} from 'viem/chains'
+import { worldchain } from 'viem/chains'
 import { MockPanel } from './components/MockPanel'
 import {
   THEME_NAMES,
@@ -42,16 +34,15 @@ const SIMULATED_DEFAULT_RECIPIENT: Address =
 const SRA_PACKAGE_URL =
   'https://www.npmjs.com/package/@zerodev/smart-routing-address-react-ui'
 
-// Destination chains offered in the "Settings" configurator.
-// Robinhood is the only chain with USDG — pick it to see same-chain
-// USDG deposits alongside bridged ETH/WETH.
-const CHAINS: Chain[] = [arbitrum, base, optimism, polygon, mainnet, robinhood]
-
 /** Demo run mode. In `simulated` the mock fetch layer intercepts every SRA
  * server call so the widget can be exercised without any real network / funds
  * / project ID. In `mainnet` the mock is disabled and the widget speaks to
  * the live SRA server — real deposit addresses, real routing, real funds. */
 type DemoMode = 'simulated' | 'mainnet'
+
+// Local Data API for "Buy with card". Unset hides the button.
+const DATA_API_BASE_URL = process.env.NEXT_PUBLIC_DATA_API_BASE_URL
+const PROJECT_ID = process.env.NEXT_PUBLIC_ZERODEV_PROJECT_ID
 
 function shortAddress(value: string): string {
   return `${value.slice(0, 6)}…${value.slice(-4)}`
@@ -87,7 +78,6 @@ export default function Home() {
   // page refresh. `null` until the user commits a mainnet recipient.
   const [lastMainnetRecipient, setLastMainnetRecipient] =
     useState<Address | null>(null)
-  const [targetChainId, setTargetChainId] = useState<number>(arbitrum.id)
   const [slippage, setSlippage] = useState<number>(100)
   // Bumped by `MockControls` after inserting/clearing mock deposits or
   // toggling error/sponsored modes — re-mounts the widget so freshly-added
@@ -109,7 +99,6 @@ export default function Home() {
   const [draftRecipient, setDraftRecipient] = useState<string>(
     SIMULATED_DEFAULT_RECIPIENT,
   )
-  const [draftChain, setDraftChain] = useState<number>(targetChainId)
   const [draftSlippage, setDraftSlippage] = useState<number>(slippage)
 
   // Mock lifecycle owned at page level so the toggle can flip it cleanly.
@@ -165,11 +154,7 @@ export default function Home() {
 
   const draftValid = isAddress(draftRecipient)
   const showError = draftRecipient !== '' && !draftValid
-  const dirty =
-    draftRecipient !== recipient ||
-    draftChain !== targetChainId ||
-    draftSlippage !== slippage
-  const destChain = CHAINS.find((c) => c.id === draftChain)
+  const dirty = draftRecipient !== recipient || draftSlippage !== slippage
 
   const save = () => {
     if (!draftValid) return
@@ -177,13 +162,27 @@ export default function Home() {
     setRecipient(next)
     // Snapshot the mainnet recipient so it survives a simulated round trip.
     if (mode === 'mainnet') setLastMainnetRecipient(next)
-    setTargetChainId(draftChain)
     setSlippage(draftSlippage)
   }
 
   const config = useMemo<SmartRoutingAddressConfig>(
-    () => ({ targetChainId, slippage }),
-    [targetChainId, slippage],
+    () => ({
+      // Only the starting point: the user picks the chain in the widget.
+      targetChainId: worldchain.id,
+      slippage,
+      // Sandbox purchases never reach a mainnet address, so only the
+      // simulated mode offers them.
+      ...(mode === 'simulated' &&
+        DATA_API_BASE_URL &&
+        PROJECT_ID && {
+          onramp: {
+            baseUrl: DATA_API_BASE_URL,
+            projectId: PROJECT_ID,
+            environment: 'sandbox',
+          },
+        }),
+    }),
+    [mode, slippage],
   )
 
   const recipientReady = isAddress(recipient)
@@ -282,7 +281,6 @@ export default function Home() {
                 mislead mainnet users. */}
             {mode === 'simulated' && (
               <MockPanel
-                destChainId={targetChainId}
                 regenerate={regenerate}
                 mockErrorMode={mockErrorMode}
                 setMockErrorMode={setMockErrorMode}
@@ -365,38 +363,6 @@ export default function Home() {
 
                 <label className="flex flex-col gap-2">
                   <span className="flex items-baseline justify-between text-sm font-semibold">
-                    Destination chain
-                  </span>
-                  {/* `appearance-none` strips the native OS dropdown arrow so
-                      the sibling `›` chevron below (rotated 90° to point down)
-                      matches the Settings / Mock controls summaries. */}
-                  <div className="relative">
-                    <select
-                      value={draftChain}
-                      onChange={(e) => setDraftChain(Number(e.target.value))}
-                      className="w-full appearance-none rounded-lg border border-border-warm bg-white px-3.5 py-3 pr-9 text-sm text-ink outline-primary"
-                    >
-                      {CHAINS.map((chain) => (
-                        <option key={chain.id} value={chain.id}>
-                          {chain.name}
-                        </option>
-                      ))}
-                    </select>
-                    <span
-                      className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 rotate-90 text-lg text-muted"
-                      aria-hidden
-                    >
-                      ›
-                    </span>
-                  </div>
-                  <span className="text-[13px] text-muted">
-                    Where deposits settle, regardless of which chain the funds
-                    are sent from.
-                  </span>
-                </label>
-
-                <label className="flex flex-col gap-2">
-                  <span className="flex items-baseline justify-between text-sm font-semibold">
                     Max slippage
                     <span className="text-muted tabular-nums">
                       {`${(draftSlippage / 100).toFixed(2)}%`}
@@ -427,7 +393,6 @@ export default function Home() {
                       <code className="font-mono text-sm">
                         {shortAddress(draftRecipient)}
                       </code>{' '}
-                      on <b>{destChain?.name ?? `chain ${draftChain}`}</b>
                     </p>
                   ) : (
                     <p className="m-0 text-[15px] leading-[1.5] text-muted">

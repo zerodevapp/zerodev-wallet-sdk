@@ -18,6 +18,7 @@ export default defineConfig({
         'react/jsx-runtime',
         'react/jsx-dev-runtime',
         '@zerodev/react-ui',
+        '@zerodev/onramp-react-ui',
         '@zerodev/smart-routing-address',
         // Match `viem` and every subpath (`viem/chains`, `viem/utils`, etc.)
         // — otherwise Rollup inlines `viem/chains`, ballooning the bundle.
