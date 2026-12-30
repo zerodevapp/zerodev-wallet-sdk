@@ -8,9 +8,15 @@
  * is the same thing a user sees and is reproducible.
  */
 
-import { type BrowserContext, expect, type Page } from '@playwright/test'
+import {
+  type BrowserContext,
+  errors,
+  expect,
+  type Locator,
+  type Page,
+} from '@playwright/test'
 import { extensionUrl } from './session.js'
-import { unlockIfLocked } from './unlock.js'
+import { unlockIfLocked, walletScreen } from './unlock.js'
 
 /** Approvals wait on the service worker waking up, which is not quick. */
 const APPROVAL_TIMEOUT_MS = 45_000
@@ -28,6 +34,13 @@ const REQUEST_SETTLE_TIMEOUT_MS = 10_000
  */
 const SIGNING_REQUEST = /signature-request|#\/confirmation\//
 
+/**
+ * The dapp failed its request before MetaMask registered it, so there is no
+ * prompt to answer. `notification.html` then shows MetaMask's idle home screen,
+ * which none of the unlock locators match.
+ */
+export class RequestNeverArrived extends Error {}
+
 export class MetaMask {
   constructor(
     private readonly context: BrowserContext,
@@ -35,9 +48,14 @@ export class MetaMask {
     private readonly password: string,
   ) {}
 
-  /** Approves a pending connection request and waits for it to be consumed. */
-  async approveConnection(): Promise<void> {
-    const page = await this.openPendingRequest()
+  /**
+   * Approves a pending connection request and waits for it to be consumed.
+   *
+   * @param dappFailure Where the dapp reports a failed request. If it shows
+   * before the wallet does, throws `RequestNeverArrived` with its text.
+   */
+  async approveConnection(dappFailure?: Locator): Promise<void> {
+    const page = await this.openPendingRequest(dappFailure)
     await expect(page).toHaveURL(/#\/connect\//, {
       timeout: APPROVAL_TIMEOUT_MS,
     })
@@ -113,9 +131,33 @@ export class MetaMask {
   /**
    * Opens the notification page and gets it past the lock screen.
    */
-  private async openPendingRequest(): Promise<Page> {
+  private async openPendingRequest(dappFailure?: Locator): Promise<Page> {
     const page = await this.context.newPage()
     await page.goto(`chrome-extension://${this.extensionId}/notification.html`)
+
+    // Not decided from the idle screen alone: it also shows briefly while a
+    // slow request is still on its way in. If both waits time out,
+    // `unlockIfLocked` reports it after its own 45s, so 90s in all.
+    if (dappFailure) {
+      const timedOut = (error: unknown) => {
+        if (error instanceof errors.TimeoutError) return true
+        throw error
+      }
+      const arrived = await Promise.race([
+        walletScreen(page)
+          .waitFor({ timeout: APPROVAL_TIMEOUT_MS })
+          .then(() => true, timedOut),
+        dappFailure
+          .waitFor({ timeout: APPROVAL_TIMEOUT_MS })
+          .then(() => false, timedOut),
+      ])
+      if (!arrived) {
+        await page.close()
+        throw new RequestNeverArrived(
+          `MetaMask never received the request; the dapp failed it first: ${await dappFailure.innerText()}`,
+        )
+      }
+    }
 
     await unlockIfLocked(page, this.password)
     return page

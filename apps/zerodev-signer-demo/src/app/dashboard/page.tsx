@@ -4,11 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuthenticators } from "@zerodev/wallet-react";
 import {
   ConnectWallet,
+  dataApiChainId,
   SignUp,
   TxHistory,
+  type TxHistoryDataApi,
   useAuth,
   isCancellationError,
   type KitConnectRequest,
+  useTransactionHistory,
   useZeroDevWalletKit,
 } from "@zerodev/wallet-react-ui";
 import {
@@ -30,24 +33,23 @@ import {
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Address, formatEther, formatUnits, isAddress, parseAbi } from "viem";
-import { useAccount, usePublicClient } from "wagmi";
+import { useAccount, useChains, usePublicClient } from "wagmi";
 import { ChainSelector } from "../components/ChainSelector";
 import { AppHeader } from "../components/AppHeader";
 import { EarnTest } from "../components/earn/EarnTest";
 import { ExportWalletModal } from "../components/ExportWalletModal";
 import { SendTransactionTest } from "../components/SendTransactionTest";
 import { SigningTest } from "../components/SigningTest";
+import { ThemeSwitches } from "../components/ThemeSwitches";
 import { WalletPill } from "../components/WalletPill";
-import { SOLANA_ENABLED } from "../lib/flags";
+import { DEV_TOOLS_ENABLED, SOLANA_ENABLED } from "../lib/flags";
 import { submitToHubSpot } from "../lib/hubspot";
 import { cn } from "../lib/utils";
 
 export const dynamic = 'force-dynamic';
 
-// Transaction history is still under development — only surfaced in local
-// dev (`next dev`). NODE_ENV is inlined at build time, so production builds
-// drop the button and modal entirely.
-const HISTORY_ENABLED = process.env.NODE_ENV === "development";
+// Unset or empty means the hosted Data API.
+const DATA_API_BASE_URL = process.env.NEXT_PUBLIC_DATA_API_BASE_URL || undefined;
 
 type ActiveTab = "signing" | "mint" | "send" | "earn";
 type BatchAsset = "ETH" | "USDC";
@@ -140,6 +142,35 @@ export default function DashboardPage() {
   const earnEnabled = connector?.id === ZERODEV_CONNECTOR_ID;
   const visibleTabs = earnEnabled ? tabs : tabs.filter((tab) => tab.id !== "earn");
   const publicClient = usePublicClient({ chainId: chain?.id });
+  // History shows one environment at a time: the selected chain's, across
+  // every configured chain of that environment the Data API covers.
+  const chains = useChains();
+  const testnet = Boolean(chain?.testnet);
+  const historyChains = chains.filter(
+    (configured) =>
+      Boolean(configured.testnet) === testnet &&
+      dataApiChainId(configured.id) !== undefined,
+  );
+  const historyChainIds = historyChains.flatMap(
+    (configured) => dataApiChainId(configured.id) ?? [],
+  );
+  // One object for the hook and the widget, so both read one cache entry.
+  const dataApi: TxHistoryDataApi = {
+    baseUrl: DATA_API_BASE_URL,
+    environment: testnet ? "testnet" : "mainnet",
+    // An empty chainIds throws. Leaving it out means every chain.
+    ...(historyChainIds.length > 0 && { chainIds: historyChainIds }),
+  };
+  // Not enabled here: the widget sits in a modal and loads history when it
+  // opens. This hook only waits for new transactions.
+  const history = useTransactionHistory({ ...dataApi, query: { enabled: false } });
+  const chainHasHistory = chain !== undefined && dataApiChainId(chain.id) !== undefined;
+  const onGaslessTransaction = (hash: `0x${string}`) => {
+    setGaslessTxCount((count) => count + 1);
+    // Each wait looks past the server cache up to six times, so it runs
+    // only where the transaction can show up.
+    if (chainHasHistory) void history.waitForTransaction(hash);
+  };
   // Both namespaces behind one hook: account state per side, the installed
   // wallets to offer, and a connect/disconnect that know the cross-namespace
   // rules (a multichain wallet serving both sides, Solana-only connects).
@@ -163,7 +194,30 @@ export default function DashboardPage() {
   // without a wallet (passkey, Google, email, or Solana over WalletConnect)
   // renders `ConnectWallet` with that side's units; the connect promise
   // follows the flow, so the overlay closes with it either way.
-  const [connectRequested, setConnectRequested] = useState<"evm" | "solana" | null>(null);
+  const [connectRequested, setConnectRequested] = useState<"evm" | "solana" | "full" | null>(null);
+  // Dev tool: reopen the full sign-in sheet over the live session, to check
+  // what the kit offers once signed in. Through the kit's Solana connect,
+  // because wagmi's connect with the kit connector resolves silently while a
+  // session exists and never opens the sheet. The overlay below renders every
+  // unit for it, so either namespace can be picked while the request waits.
+  const openWalletUi = async () => {
+    setConnecting("open-wallet-ui");
+    setConnectError(null);
+    setConnectRequested("full");
+    try {
+      await kit.solana.connect();
+    } catch (err) {
+      if (!isCancellationError(err)) {
+        setConnectError({
+          network: "solana",
+          message: (err instanceof Error && err.message) || "Couldn't open the wallet UI.",
+        });
+      }
+    } finally {
+      setConnecting(null);
+      setConnectRequested(null);
+    }
+  };
   const connectWallet = async (
     params: KitConnectRequest,
     key: string,
@@ -482,6 +536,23 @@ export default function DashboardPage() {
           )}
         </div>
       )}
+      {DEV_TOOLS_ENABLED && (
+        // Dev tool, kept as quiet as the "Add a wallet" lines above it so it
+        // never competes with the real actions.
+        <p className="mt-2 text-center text-xs text-[var(--muted)]">
+          Dev ·{" "}
+          <button
+            type="button"
+            onClick={openWalletUi}
+            disabled={connecting !== null}
+            data-testid="open-wallet-ui"
+            className="cursor-pointer underline underline-offset-2 transition-colors hover:text-[var(--ink)] disabled:cursor-default disabled:opacity-60"
+            title="Reopen the sign-in sheet over the live session"
+          >
+            {connecting === "open-wallet-ui" ? "wallet UI open…" : "reopen wallet UI"}
+          </button>
+        </p>
+      )}
     </div>
   );
 
@@ -509,9 +580,21 @@ export default function DashboardPage() {
   return (
     <>
       <ExportWalletModal isOpen={showExportModal} onClose={() => setShowExportModal(false)} />
-      {HISTORY_ENABLED && showHistory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <TxHistory onClose={() => setShowHistory(false)} />
+      {showHistory && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/50 p-4">
+          <ThemeSwitches />
+          {chain && !chainHasHistory && (
+            <p
+              role="status"
+              data-testid="history-unsupported-chain"
+              className="max-w-[360px] rounded-xl bg-white px-4 py-2.5 text-center text-xs font-medium leading-5 text-[#423a32] shadow-lg"
+            >
+              History is not available on {chain.name}.
+              {historyChains.length > 0 &&
+                ` Showing ${historyChains.map((covered) => covered.name).join(" and ")}.`}
+            </p>
+          )}
+          <TxHistory dataApi={dataApi} onClose={() => setShowHistory(false)} />
         </div>
       )}
       {/* The terminal `authenticated` step renders nothing inside ConnectWallet
@@ -525,7 +608,23 @@ export default function DashboardPage() {
             size="md"
             onClose={() => setConnectRequested(null)}
             renderSignUp={() =>
-              connectRequested === "evm" ? (
+              connectRequested === "full" ? (
+                <SignUp>
+                  <SignUp.Passkey />
+                  <SignUp.Divider />
+                  <SignUp.Google />
+                  <SignUp.Email />
+                  <SignUp.Divider label="or a wallet" />
+                  {/* The Solana units follow the demo's feature gate like the
+                      rest of the dashboard, so the dev tool cannot open a
+                      Solana connection the dashboard would then hide. */}
+                  <SignUp.InstalledWallets
+                    {...(SOLANA_ENABLED && { namespaces: ["eip155", "solana"] as const })}
+                  />
+                  <SignUp.WalletConnect />
+                  {SOLANA_ENABLED && <SignUp.SolanaWalletConnect />}
+                </SignUp>
+              ) : connectRequested === "evm" ? (
                 <SignUp>
                   <SignUp.Passkey />
                   <SignUp.Divider />
@@ -569,11 +668,15 @@ export default function DashboardPage() {
               </div>
               <div className="flex items-center gap-2">
                 {evmReady && <ChainSelector className="h-9 rounded-full px-3 text-xs" />}
-                {evmReady && HISTORY_ENABLED && (
+                {evmReady && (
                   <button
                     onClick={() => setShowHistory(true)}
                     className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-warm)] bg-white px-3 text-xs font-semibold text-[#423a32] transition-colors hover:bg-[var(--surface-warm)]"
-                    title="Transaction history"
+                    title={
+                      chainHasHistory
+                        ? "Transaction history"
+                        : `History is not available on ${chain?.name ?? "this chain"}`
+                    }
                   >
                     <History className="h-3.5 w-3.5" />
                     History
@@ -701,7 +804,7 @@ export default function DashboardPage() {
               {activeTab === "mint" && (
                 <SendTransactionTest
                   mode="mint-nft"
-                  onGaslessTransaction={() => setGaslessTxCount((count) => count + 1)}
+                  onGaslessTransaction={onGaslessTransaction}
                 />
               )}
               {activeTab === "send" && (
@@ -709,7 +812,7 @@ export default function DashboardPage() {
                   mode="send-eth"
                   batchAsset={selectedAsset}
                   onBatchAssetChange={setSelectedAsset}
-                  onGaslessTransaction={() => setGaslessTxCount((count) => count + 1)}
+                  onGaslessTransaction={onGaslessTransaction}
                 />
               )}
               {activeTab === "earn" && earnEnabled && <EarnTest />}

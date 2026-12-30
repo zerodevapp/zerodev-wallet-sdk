@@ -3,6 +3,7 @@
 import { ArrowLeft, Check, Copy, RotateCcw, Trash2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import type { WalletMode } from "@zerodev/wallet-react";
 import { AppHeader } from "../components/AppHeader";
 import { ConfigLink } from "../components/ConfigLink";
 import {
@@ -10,6 +11,7 @@ import {
   PARAM,
   resolveWalletConfig,
   serializeOverrides,
+  WALLET_MODES,
 } from "../lib/config-params";
 import { clearStoredPreset, useAuthPreset } from "../lib/use-auth-preset";
 import {
@@ -70,6 +72,7 @@ export default function ConfigBuilderPage() {
   );
   const namespaces: readonly AuthNamespace[] =
     namespaceMode === "all" ? AUTH_NAMESPACE_IDS : [namespaceMode];
+  const [mode, setMode] = useState<WalletMode>(current.mode);
   const [target, setTarget] = useState("/");
   const [copied, setCopied] = useState(false);
 
@@ -84,6 +87,7 @@ export default function ConfigBuilderPage() {
     solana: solanaEnabled,
     namespaces,
     maxWallets: current.maxWallets,
+    mode,
   }).toString();
 
   const url = query ? `${target}?${query}` : target;
@@ -327,6 +331,26 @@ export default function ConfigBuilderPage() {
                     testId={`config-auth-flavor-${flavor}`}
                   >
                     {flavor}
+                  </Toggle>
+                ))}
+              </div>
+            </Field>
+
+            {/*
+              `4337` makes the connector expose the Kernel address instead of
+              the EOA. That is the address the transaction history harness
+              sends as the wallet address.
+            */}
+            <Field label="wallet mode" param={PARAM.mode}>
+              <div className="flex flex-wrap gap-2">
+                {WALLET_MODES.map((value) => (
+                  <Toggle
+                    key={value}
+                    checked={mode === value}
+                    onChange={() => setMode(value)}
+                    testId={`config-mode-${value}`}
+                  >
+                    {value}
                   </Toggle>
                 ))}
               </div>

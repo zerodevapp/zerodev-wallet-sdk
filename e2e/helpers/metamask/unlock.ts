@@ -2,7 +2,7 @@
  * Getting a MetaMask page past the lock screen.
  */
 
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 /**
  * Long enough for the extension UI to boot on a cold service worker.
@@ -14,6 +14,20 @@ import { expect, type Page } from '@playwright/test'
 const LOCK_SCREEN_TIMEOUT_MS = 45_000
 
 /**
+ * The lock screen, or any of the screens MetaMask shows once unlocked. The
+ * Solana sign-message confirmation carries no test id, only its Confirm button.
+ */
+export function walletScreen(page: Page): Locator {
+  return page
+    .getByTestId('unlock-password')
+    .or(page.getByTestId('confirm-footer-button'))
+    .or(page.getByTestId('confirm-btn'))
+    .or(page.getByRole('button', { name: 'Confirm', exact: true }))
+    .or(page.getByTestId('account-menu-icon'))
+    .first()
+}
+
+/**
  * Unlocks `page` if it is showing the lock screen, and does nothing if not.
  */
 export async function unlockIfLocked(
@@ -22,13 +36,8 @@ export async function unlockIfLocked(
 ): Promise<void> {
   const passwordField = page.getByTestId('unlock-password')
 
-  const unlocked = page
-    .getByTestId('confirm-footer-button')
-    .or(page.getByTestId('confirm-btn'))
-    .or(page.getByTestId('account-menu-icon'))
-
   await expect(
-    passwordField.or(unlocked).first(),
+    walletScreen(page),
     'the MetaMask UI never rendered, so it could not be checked for the lock screen',
   ).toBeVisible({ timeout: LOCK_SCREEN_TIMEOUT_MS })
 

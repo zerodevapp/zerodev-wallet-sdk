@@ -33,6 +33,7 @@ a signed provenance attestation.
 | `@zerodev/wallet-react` | `packages/react` |
 | `@zerodev/react-ui` | `packages/react-ui` |
 | `@zerodev/wallet-react-ui` | `packages/wallet-react-ui` |
+| `@zerodev/wallet-data` | `packages/data` |
 
 `@zerodev/wallet-react-native-kit` is private and ignored by the release tooling.
 

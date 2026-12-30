@@ -22,8 +22,6 @@ export type {
   GetUserWalletReturnType,
   GetWhoamiParameters,
   GetWhoamiReturnType,
-  LoginWithOTPParameters,
-  LoginWithOTPReturnType,
   LogoutParameters,
   LogoutReturnType,
   OAuthAuthenticator,
@@ -42,6 +40,8 @@ export type {
   SignTypedDataV4ReturnType,
   SignUserOperationParameters,
   SignUserOperationReturnType,
+  VerifyOTPParameters,
+  VerifyOTPReturnType,
 } from './actions/index.js'
 
 // Actions
@@ -53,7 +53,6 @@ export {
   // Wallet actions
   getUserWallet,
   getWhoami,
-  loginWithOTP,
   logout,
   registerWithOTP,
   sign7702Authorization,
@@ -61,6 +60,7 @@ export {
   signTransaction,
   signTypedDataV4,
   signUserOperation,
+  verifyOTP,
 } from './actions/index.js'
 export type { ToViemAccountParams } from './adapters/viem.js'
 // Adapters

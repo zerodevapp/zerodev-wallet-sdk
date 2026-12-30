@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Client } from '../../client/types.js'
-import { loginWithOTP } from './loginWithOTP.js'
 import { registerWithOTP } from './registerWithOTP.js'
+import { verifyOTP } from './verifyOTP.js'
 
 // Create a mock client
 function createMockClient(
@@ -107,71 +107,60 @@ describe('registerWithOTP', () => {
   })
 })
 
-describe('loginWithOTP', () => {
-  it('sends OTP login request with correct parameters', async () => {
-    const mockClient = createMockClient(async () => ({
-      session: 'session-jwt-token',
-    }))
+describe('verifyOTP', () => {
+  const registration = {
+    verificationToken: 'alias-1',
+    subOrganizationId: 'suborg-1',
+    userId: 'user-1',
+    turnkeyUserId: 'tk-user-1',
+    walletAddresses: ['0xabc'],
+  }
 
-    const result = await loginWithOTP(mockClient, {
-      verificationToken: 'verification-jwt',
-      clientSignature: 'a1'.repeat(64),
+  it('posts the otp id and the sealed bundle to verify/otp', async () => {
+    const mockClient = createMockClient(async () => registration)
+
+    const result = await verifyOTP(mockClient, {
+      otpId: 'otp-123',
+      encryptedOtpBundle: 'sealed-bundle',
       projectId: 'proj-456',
     })
 
     expect(mockClient.request).toHaveBeenCalledWith({
-      path: 'proj-456/auth/login/otp',
+      path: 'proj-456/auth/verify/otp',
       method: 'POST',
       body: {
-        verificationToken: 'verification-jwt',
-        clientSignature: 'a1'.repeat(64),
+        otpId: 'otp-123',
+        encryptedOtpBundle: 'sealed-bundle',
       },
     })
-    expect(result).toEqual({ session: 'session-jwt-token' })
+    expect(result).toEqual(registration)
   })
 
-  it('returns session token on successful login', async () => {
-    const expectedSession = 'eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9...'
-    const mockClient = createMockClient(async () => ({
-      session: expectedSession,
-    }))
+  it('does not stamp: the sealed bundle carries the session key', async () => {
+    const mockClient = createMockClient(async () => registration)
 
-    const result = await loginWithOTP(mockClient, {
-      verificationToken: 'verification-jwt',
-      clientSignature: 'a1'.repeat(64),
+    await verifyOTP(mockClient, {
+      otpId: 'otp-123',
+      encryptedOtpBundle: 'sealed-bundle',
       projectId: 'proj-456',
     })
 
-    expect(result.session).toBe(expectedSession)
+    const args = vi.mocked(mockClient.request).mock.calls[0][0]
+    expect(args).not.toHaveProperty('stamp')
+    expect(args).not.toHaveProperty('headers')
   })
 
   it('propagates request errors', async () => {
     const mockClient = createMockClient(async () => {
-      throw new Error('Invalid verification token')
+      throw new Error('Invalid OTP code')
     })
 
     await expect(
-      loginWithOTP(mockClient, {
-        verificationToken: 'invalid-token',
-        clientSignature: 'a1'.repeat(64),
+      verifyOTP(mockClient, {
+        otpId: 'otp-123',
+        encryptedOtpBundle: 'sealed-bundle',
         projectId: 'proj-456',
       }),
-    ).rejects.toThrow('Invalid verification token')
-  })
-
-  it('uses project ID in the request path', async () => {
-    const mockClient = createMockClient(async () => ({ session: 'jwt' }))
-
-    await loginWithOTP(mockClient, {
-      verificationToken: 'token',
-      clientSignature: 'sig',
-      projectId: 'my-custom-project-id',
-    })
-
-    expect(mockClient.request).toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: 'my-custom-project-id/auth/login/otp',
-      }),
-    )
+    ).rejects.toThrow('Invalid OTP code')
   })
 })

@@ -9,6 +9,7 @@ import {
   connector,
   expectConnected,
   expectDisconnected,
+  expectStatusHolds,
 } from '../helpers/connector-bar.js'
 import {
   BASE58_ADDRESS,
@@ -27,6 +28,12 @@ import {
  * `LAB_TIMEOUT_MS` because it leaves the machine.
  */
 const PAIRING_TIMEOUT_MS = 60_000
+
+/**
+ * Outlasts the EVM adoption guard's own windows: its grace after a Solana
+ * connect and its wait before judging a remounted page.
+ */
+const ADOPTION_WINDOW_MS = 3_000
 
 test.describe('Solana through MetaMask', () => {
   test.describe.configure({ timeout: 300_000 })
@@ -103,7 +110,7 @@ test.describe('Solana through MetaMask', () => {
     await openWalletPreset(page, { solana: true })
     await connectThroughMetaMask(page, metamask, 'solana')
 
-    await page.waitForTimeout(2000)
+    await expectStatusHolds(page, 'eip155', 'disconnected', ADOPTION_WINDOW_MS)
     await expectDisconnected(page, 'eip155')
 
     await page.reload()
@@ -153,7 +160,7 @@ test.describe('Solana through MetaMask', () => {
         'a fresh load-time record and this case cannot reproduce',
     ).toBe(true)
 
-    await page.waitForTimeout(3000)
+    await expectStatusHolds(page, 'eip155', 'connected', ADOPTION_WINDOW_MS)
 
     await expectConnected(page, 'eip155')
     expect(await addressOf(page, 'eip155')).toBe(evmAddress)

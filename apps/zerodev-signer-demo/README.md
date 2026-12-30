@@ -52,6 +52,31 @@ The Earn tab deposits into mainnet yield vaults through the hosted
 Deposits are real mainnet transactions. Every deposit funds a Smart Routing Address; the tab keeps a
 local deposit history so the SRA stays recoverable if a deposit is interrupted.
 
+### Transaction history
+
+The History pill on the dashboard opens `<TxHistory />` from
+`@zerodev/wallet-react-ui`. It reads ZeroDev's hosted Data API. Set
+`NEXT_PUBLIC_DATA_API_BASE_URL` to use another origin, for example when the
+project lives on a staging or local KMS.
+
+- **One environment at a time.** The selected chain picks it. On Sepolia or
+  Arbitrum Sepolia the list is testnet history, on Arbitrum or Base it is
+  mainnet history, across every configured chain of that environment the Data
+  API covers.
+- **Arbitrum Sepolia has no history.** It is the chain a new session starts
+  on, and the Data API does not cover it, so a mint there never appears. The
+  pill's tooltip says so, and so does a note above the history card, which
+  then lists Sepolia. Switch to Sepolia to see a mint in History.
+- **New transactions appear on their own.** After a mint or a batch the
+  dashboard calls `waitForTransaction` on the same cache entry the widget
+  reads, which polls for up to about 51 seconds. Once the Data API has the
+  transaction, it is in the list when History opens.
+- **Works for the ZeroDev embedded wallet only.** With MetaMask or another
+  external wallet connected, the widget says history is not available.
+
+The code is in `src/app/dashboard/page.tsx`: one `dataApi` object goes to both
+`useTransactionHistory` and `<TxHistory />`.
+
 ### Solana (pre-release)
 
 Solana wallets (Phantom, Solflare, Backpack via the Wallet Standard) are behind a flag. Set

@@ -36,3 +36,12 @@ export const WithChainBadge: Story = {
     chainIconUrl: 'https://cryptologos.cc/logos/ethereum-eth-logo.png',
   },
 }
+
+export const Truncated: Story = {
+  args: {
+    truncate: true,
+    title:
+      '#115792089237316195423570985008687907853269984665640564039457584007913129639935',
+    subtitle: 'A collection with a very long name that does not fit the card',
+  },
+}

@@ -326,6 +326,56 @@ await exportIframeStamper.injectKeyExportBundle(exportBundle, organizationId, 'H
 
 **Note:** The private key never touches your JavaScript code - it's decrypted inside Turnkey's iframe.
 
+## Server Wallets
+
+Server wallets are in beta. The API can change in any release, and requests
+fail with 403 until your team has beta access. To get access, see the
+[server wallets docs](https://docs.zerodev.app/wallets/server-wallets/getting-started).
+
+A server process that holds an agent key talks to a wallet set through the
+`@zerodev/wallet-core/server` entry.
+```ts
+import {
+  createZeroDevServerWallet,
+  generateP256KeyPair,
+} from '@zerodev/wallet-core/server'
+
+// Once, when provisioning: the public key is registered on the wallet set by
+// its owner, the private key goes into the server's secrets.
+const { publicKey, privateKey } = generateP256KeyPair()
+
+// At runtime
+const wallet = createZeroDevServerWallet({
+  projectId,
+  organizationId: WALLET_SET_SUB_ORG_ID,
+  privateKey: process.env.AGENT_PRIVATE_KEY,
+  // Defaults to production. Set to point at another KMS deployment.
+  proxyBaseUrl: process.env.KMS_PROXY_BASE_URL,
+  // Server requests carry no browser origin. Send one that is on the
+  // project's ACL allowlist, or allowlist the server's IP instead.
+  fetchOptions: { headers: { Origin: 'https://your-app.example' } },
+})
+
+const { walletId, walletAddress } = await wallet.createWallet()
+
+// More addresses on the same wallet, one per BIP-32 index; the first is index 0.
+const second = await wallet.createAddress({ walletId, path: "m/44'/60'/0'/0/1" })
+
+// Every address in the set, for an agent key with the `read` role.
+const { walletAddresses } = await wallet.getWallets()
+
+// Any address of the set works here, walletAddress or second.walletAddress.
+const account = await wallet.toAccount({ address: walletAddress })
+const signature = await account.signMessage({ message: 'Hello World!' })
+```
+
+The account signs messages, transactions, typed data, and EIP-7702
+authorizations, so it works as a Kernel signer in 4337 and 7702 mode.
+`wallet.client` is the underlying `createServerWalletClient` client with the
+raw actions the account is built on: `getServerWallets`, `createServerWallet`,
+`createServerWalletAddress`, `signMessage`, `signTransaction`,
+`signTypedDataV4`, `sign7702Authorization`.
+
 ## TypeScript Types
 
 ```typescript

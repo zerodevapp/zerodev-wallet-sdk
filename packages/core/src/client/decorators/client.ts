@@ -12,7 +12,6 @@ import {
   authenticateWithOAuth,
   type GetAuthenticatorsParameters,
   type GetAuthenticatorsReturnType,
-  type GetAuthProxyConfigIdReturnType,
   type GetOAuthLoginUrlParameters,
   type GetOAuthLoginUrlReturnType,
   type GetParentOrgIdReturnType,
@@ -21,16 +20,12 @@ import {
   type GetWhoamiParameters,
   type GetWhoamiReturnType,
   getAuthenticators,
-  getAuthProxyConfigId,
   getOAuthLoginUrl,
   getParentOrgId,
   getUserWallet,
   getWhoami,
-  type LoginWithOTPParameters,
-  type LoginWithOTPReturnType,
   type LogoutParameters,
   type LogoutReturnType,
-  loginWithOTP,
   logout,
   type RegisterWithOTPParameters,
   type RegisterWithOTPReturnType,
@@ -53,6 +48,9 @@ import {
   signTransaction,
   signTypedDataV4,
   signUserOperation,
+  type VerifyOTPParameters,
+  type VerifyOTPReturnType,
+  verifyOTP,
 } from '../../actions/index.js'
 import type { Client } from '../types.js'
 
@@ -154,16 +152,10 @@ export type ZeroDevWalletActions = {
   ) => Promise<RegisterWithOTPReturnType>
 
   /**
-   * Logs in a user with OTP (One-Time Password) authentication
+   * Verifies an OTP (One-Time Password) through the backend, which returns
+   * the user's registration with an alias of the verification token
    */
-  loginWithOTP: (
-    params: LoginWithOTPParameters,
-  ) => Promise<LoginWithOTPReturnType>
-
-  /**
-   * Gets the auth proxy config ID from the backend
-   */
-  getAuthProxyConfigId: () => Promise<GetAuthProxyConfigIdReturnType>
+  verifyOTP: (params: VerifyOTPParameters) => Promise<VerifyOTPReturnType>
 
   /**
    * Gets the Turnkey parent (base) organization ID from the backend
@@ -221,8 +213,7 @@ export function zeroDevWalletActions(client: Client): ZeroDevWalletActions {
     registerWithPasskey: (params) => registerWithPasskey(client, params),
     loginWithStamp: (params) => loginWithStamp(client, params),
     registerWithOTP: (params) => registerWithOTP(client, params),
-    loginWithOTP: (params) => loginWithOTP(client, params),
-    getAuthProxyConfigId: () => getAuthProxyConfigId(client),
+    verifyOTP: (params) => verifyOTP(client, params),
     getParentOrgId: () => getParentOrgId(client),
     getOAuthLoginUrl: (params) => getOAuthLoginUrl(client, params),
   }

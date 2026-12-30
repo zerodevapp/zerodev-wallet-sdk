@@ -1,6 +1,6 @@
 {
   "name": "@zerodev/smart-routing-address-react-ui",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "description": "React hooks, provider, and UI for ZeroDev Smart Routing Address deposits",
   "repository": {
     "type": "git",
@@ -85,7 +85,7 @@
     "tailwindcss": "^4.2.2",
     "typescript": "5.9.3",
     "viem": "2.55.5",
-    "vite": "^6.4.5",
+    "vite": "^6.4.6",
     "vitest": "^4.1.12"
   },
   "type": "module"

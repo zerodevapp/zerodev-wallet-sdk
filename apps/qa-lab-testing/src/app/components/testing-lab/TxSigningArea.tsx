@@ -1,11 +1,13 @@
 "use client";
 
+import { BatchTransferTest } from "./BatchTransferTest";
 import { ChainMethodsTest } from "./ChainMethodsTest";
 import { ContractBalances } from "./ContractBalances";
 import { DemoNftMintTest } from "./DemoNftMintTest";
 import { Erc20ContractTest } from "./Erc20ContractTest";
 import { Erc721ContractTest } from "./Erc721ContractTest";
 import { HelloWorldContractTest } from "./HelloWorldContractTest";
+import { RevertAfterTest } from "./RevertAfterTest";
 import { RpcReadTests } from "./RpcReadTests";
 import { SendEthTest } from "./SendEthTest";
 import { SendHighAmountTest } from "./SendHighAmountTest";
@@ -16,6 +18,13 @@ import { SignMessagePresetTest } from "./SignMessagePresetTest";
 import { SignTypedDataInvalidTest } from "./SignTypedDataInvalidTest";
 import { SignTypedDataTest } from "./SignTypedDataTest";
 import { SolanaSigningTest } from "./SolanaSigningTest";
+import {
+  BurnTest,
+  Erc1155Test,
+  PayableCallTest,
+  SwapTest,
+  WethWrapTest,
+} from "./ContractCallTests";
 import { WatchAssetTest } from "./WatchAssetTest";
 
 /**
@@ -35,13 +44,24 @@ const AREA_CASES: Record<string, React.ComponentType[]> = {
     // namespace leaves the other alone" a thing you can watch rather than infer.
     SolanaSigningTest,
   ],
-  transactions: [SendEthTest, SendHighAmountTest, SendInvalidAddressTest],
+  transactions: [
+    SendEthTest,
+    BatchTransferTest,
+    SendHighAmountTest,
+    SendInvalidAddressTest,
+  ],
   contracts: [
     ContractBalances,
     DemoNftMintTest,
     Erc20ContractTest,
     Erc721ContractTest,
     HelloWorldContractTest,
+    RevertAfterTest,
+    Erc1155Test,
+    WethWrapTest,
+    SwapTest,
+    BurnTest,
+    PayableCallTest,
   ],
   rpc: [RpcReadTests, WatchAssetTest, ChainMethodsTest],
   session: [SessionExpiryTest],
