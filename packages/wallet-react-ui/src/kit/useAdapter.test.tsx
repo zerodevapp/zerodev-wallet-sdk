@@ -3,6 +3,7 @@
  */
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { SolanaNetwork } from '../solana/networks'
 import type { SolanaConnection, SolanaStandardWallet } from '../solana/types'
 import { createStore } from '../store'
 import { type KitAdapterDefinition, useAdapter } from './adapter'
@@ -28,6 +29,7 @@ function fakeDefinition(overrides: Partial<FakeDefinition> = {}) {
     useRestore: restore,
     useMembers: (ctx, connection) => ({
       chain: ctx.store.getState().solana.chain,
+      network: ctx.store.getState().solana.networks[0] as SolanaNetwork,
       networks: ctx.store.getState().solana.networks,
       switchChain: ctx.store.getState().solana.switchChain,
       connection,

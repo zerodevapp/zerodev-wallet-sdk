@@ -102,7 +102,10 @@ export type SolanaAdapterMembers = SolanaSigning & {
    * makes signing calls reject. Starts at the host's `defaultChain`. Not
    * persisted: a host with a saved preference calls `switchChain` on mount. */
   chain: SolanaChain
-  /** The clusters the host declared (`zeroDevWallet({ solana })`). */
+  /** The current cluster's network object: its name and `rpcUrl`, for the
+   * host's own client. */
+  network: SolanaNetwork
+  /** The clusters the host declared (`solanaAdapter({ networks })`). */
   networks: readonly SolanaNetwork[]
   /** Make `chain` current. Throws for a chain the host did not declare. */
   switchChain: (chain: SolanaChain) => void

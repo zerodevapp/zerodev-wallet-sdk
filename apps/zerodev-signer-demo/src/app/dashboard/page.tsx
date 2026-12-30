@@ -40,6 +40,7 @@ import { EarnTest } from "../components/earn/EarnTest";
 import { ExportWalletModal } from "../components/ExportWalletModal";
 import { SendTransactionTest } from "../components/SendTransactionTest";
 import { SigningTest } from "../components/SigningTest";
+import { SolanaBalance } from "../components/SolanaBalance";
 import { ThemeSwitches } from "../components/ThemeSwitches";
 import { WalletPill } from "../components/WalletPill";
 import { DEV_TOOLS_ENABLED, SOLANA_ENABLED } from "../lib/flags";
@@ -706,12 +707,16 @@ export default function DashboardPage() {
 
             {!evmReady && (
               <p className="mt-3 text-center text-sm leading-6 text-[var(--muted)]">
-                Balances, gas sponsorship and batching need an EVM smart account.
+                Gas sponsorship and batching need an EVM smart account.
                 Add an EVM wallet to unlock them; both stay connected side by side.
               </p>
             )}
-            {evmReady && (
+            {/* One balance block per connected side: the EVM asset beside the
+                SOL balance when both are connected, either alone otherwise. */}
+            {(evmReady || solanaConnected) && (
             <div className="mt-5 border-t border-[var(--border-warm)] pt-4">
+              <div className={cn("grid gap-6", evmReady && solanaConnected && "sm:grid-cols-2")}>
+              {evmReady && (
               <div className="flex flex-col items-center gap-3 text-center">
                 <div className="flex items-center justify-center gap-3">
                   <span className="grid h-10 w-10 place-items-center rounded-full border border-[var(--border-warm)] bg-white shadow-sm">
@@ -754,6 +759,9 @@ export default function DashboardPage() {
                   <Sparkles className="h-3.5 w-3.5" />
                   {gaslessTxCount} gasless {gaslessTxCount === 1 ? "tx" : "txs"} this session
                 </div>
+              </div>
+              )}
+              {solanaConnected && <SolanaBalance />}
               </div>
             </div>
             )}

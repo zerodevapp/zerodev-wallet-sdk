@@ -88,6 +88,15 @@ export type {
   ZeroDevWalletKitOptions,
 } from './kit/types.js'
 export { useZeroDevWalletKit } from './kit/useZeroDevWalletKit.js'
+// Solana reads, over the current network's `rpcUrl`: the endpoint with a
+// minimal request, and SOL / token balances through TanStack Query.
+export {
+  type SolanaBalance,
+  type UseSolanaBalanceOptions,
+  useSolanaBalance,
+} from './solana/hooks/useSolanaBalance.js'
+export { type SolanaRpc, useSolanaRpc } from './solana/hooks/useSolanaRpc.js'
+export { useSolanaTokenBalances } from './solana/hooks/useSolanaTokenBalances.js'
 // Solana networks: declared on `zeroDevWallet({ solana })`, read on
 // `useZeroDevWalletKit().solana` (`chain`, `networks`, `switchChain`).
 export {
@@ -97,6 +106,11 @@ export {
   solanaMainnet,
   solanaTestnet,
 } from './solana/networks.js'
+export {
+  formatSol,
+  SolanaRpcError,
+  type SolanaTokenBalance,
+} from './solana/rpc.js'
 // Solana signing lives on `useZeroDevWalletKit().solana` (the kit signs
 // nothing: the methods relay to the wallet's own features). A member the
 // wallet cannot serve rejects with `SolanaFeatureUnsupportedError`.
