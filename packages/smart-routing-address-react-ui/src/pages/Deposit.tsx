@@ -16,7 +16,13 @@ import {
   Wrapper,
 } from '@zerodev/react-ui'
 import type { DepositedToken, TOKEN_TYPE } from '@zerodev/smart-routing-address'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 import { AddressDisplay } from '../components/AddressDisplay'
 import { ErrorRetryCard } from '../components/ErrorRetryCard'
 import {
@@ -56,6 +62,8 @@ export interface DepositProps {
    * `PendingDeposits` so an in-flight deposit opens the transaction-details
    * view, matching the past-deposits behaviour. */
   onSelectDeposit?: (deposit: DepositedToken) => void
+  /** Rendered below the copy button once the address exists. */
+  fundingAction?: ReactNode
 }
 
 const SUBTITLE =
@@ -72,6 +80,7 @@ export function Deposit({
   onQrClick,
   onViewPastDeposits,
   onSelectDeposit,
+  fundingAction,
 }: DepositProps) {
   const { config, addressState, recipient, retry, setActiveRoute } =
     useSmartRoutingAddressContext()
@@ -483,6 +492,7 @@ export function Deposit({
                 onQrClick={onQrClick}
               />
               {address && <CopyAddressButton address={address} />}
+              {address && fundingAction}
               {errorMessage && (
                 <ErrorRetryCard
                   message={errorMessage}

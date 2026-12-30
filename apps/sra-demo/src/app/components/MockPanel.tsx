@@ -27,6 +27,14 @@ const FALLBACK = {
 }
 const AMOUNT_WHOLE = '250'
 
+/** Roughly what 100 USD buys, as prefilled in Meld Checkout. */
+const CARD_AMOUNTS: Record<string, string> = {
+  ETH: '0.058',
+  WETH: '0.058',
+  WBTC: '0.0015',
+}
+const DEFAULT_CARD_AMOUNT = '94'
+
 const STEP_LABELS: Record<MockStage, string> = {
   pending: 'Deposit detected — confirming…',
   bridging: 'Routing across chains…',
@@ -90,40 +98,44 @@ export function MockPanel({
     pasted.trim().toLowerCase() === address.toLowerCase()
   const running = sim === 'pending' || sim === 'bridging'
   const amountLabel = `${AMOUNT_WHOLE} ${route.symbol}`
+  const cardAmount = CARD_AMOUNTS[route.symbol] ?? DEFAULT_CARD_AMOUNT
 
-  const simulate = useCallback(() => {
-    clearTimers()
-    const past = loadPastDeposits()
-    const params = {
-      sourceChainId: route.sourceChainId,
-      token: route.token,
-      amount: parseUnits(AMOUNT_WHOLE, route.decimals).toString(),
-      feeAmount: route.feeAmount,
-      destChainId,
-      // Simulation reuses the source token address on the destination side;
-      // the widget only cares that fields resolve, not that this is realistic
-      // for every chain.
-      outputToken: route.token,
-    }
-    const { snapshot } = createSimulation(params)
+  const simulate = useCallback(
+    (amount: string) => {
+      clearTimers()
+      const past = loadPastDeposits()
+      const params = {
+        sourceChainId: route.sourceChainId,
+        token: route.token,
+        amount: parseUnits(amount, route.decimals).toString(),
+        feeAmount: route.feeAmount,
+        destChainId,
+        // Simulation reuses the source token address on the destination side;
+        // the widget only cares that fields resolve, not that this is realistic
+        // for every chain.
+        outputToken: route.token,
+      }
+      const { snapshot } = createSimulation(params)
 
-    setMockDeposits([snapshot('pending'), ...past])
-    setSim('pending')
-    timers.current.push(
-      setTimeout(() => {
-        setMockDeposits([snapshot('bridging'), ...past])
-        setSim('bridging')
-      }, 3000),
-    )
-    timers.current.push(
-      setTimeout(() => {
-        const settled = [snapshot('completed'), ...past]
-        savePastDeposits(settled)
-        setMockDeposits(settled)
-        setSim('completed')
-      }, 6500),
-    )
-  }, [destChainId, clearTimers, route])
+      setMockDeposits([snapshot('pending'), ...past])
+      setSim('pending')
+      timers.current.push(
+        setTimeout(() => {
+          setMockDeposits([snapshot('bridging'), ...past])
+          setSim('bridging')
+        }, 3000),
+      )
+      timers.current.push(
+        setTimeout(() => {
+          const settled = [snapshot('completed'), ...past]
+          savePastDeposits(settled)
+          setMockDeposits(settled)
+          setSim('completed')
+        }, 6500),
+      )
+    },
+    [destChainId, clearTimers, route],
+  )
 
   const hint = !address
     ? 'Generating your deposit address…'
@@ -226,10 +238,19 @@ export function MockPanel({
             <button
               type="button"
               className="cursor-pointer rounded-xl bg-ink px-[18px] py-[13px] text-[15px] font-semibold text-white transition-[opacity,background-color] duration-150 hover:not-disabled:bg-[#2a1d12] disabled:cursor-not-allowed disabled:opacity-45"
-              onClick={simulate}
+              onClick={() => simulate(AMOUNT_WHOLE)}
               disabled={!pastedOk}
             >
               {running ? `Send another ${amountLabel}` : `Send ${amountLabel}`}
+            </button>
+
+            <button
+              type="button"
+              className="cursor-pointer rounded-xl border border-ink bg-white px-[18px] py-[13px] text-[15px] font-semibold text-ink transition-opacity duration-150 disabled:cursor-not-allowed disabled:opacity-45"
+              onClick={() => simulate(cardAmount)}
+              disabled={!address}
+            >
+              {`Simulate card purchase of ${cardAmount} ${route.symbol}`}
             </button>
 
             {hint && (
