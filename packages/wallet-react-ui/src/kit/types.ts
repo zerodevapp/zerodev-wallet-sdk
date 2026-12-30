@@ -7,11 +7,14 @@ import type { SolanaConnection, SolanaStandardWallet } from '../solana/types.js'
 
 /**
  * The chain families the kit connects external wallets for: EVM through
- * wagmi, Solana through the kit's own slot. CAIP-2 namespace ids, as AppKit
- * uses them. The embedded wallet (passkey, Google, email) is meant to join
- * as its own namespace later, with `connect({ method, authenticator })`.
+ * wagmi, Solana through the kit's own slot, and whatever adapters a host
+ * registers. CAIP-2 namespace ids, as AppKit uses them. The keys of
+ * `KitNamespaceMembersMap`, so an adapter adds its namespace by augmenting
+ * that interface (and `KitWalletMap`, which must carry the same keys). The
+ * embedded wallet (passkey, Google, email) is meant to join as its own
+ * namespace later, with `connect({ method, authenticator })`.
  */
-export type KitNamespace = 'eip155' | 'solana'
+export type KitNamespace = keyof KitNamespaceMembersMap
 
 export type KitAccountStatus =
   | 'disconnected'
@@ -42,9 +45,9 @@ export type KitConnectParams<NS extends KitNamespace> = {
 }
 
 /** A connect addressed to a namespace, for the combined view. */
-export type KitConnectRequest =
-  | ({ namespace: 'eip155' } & KitConnectParams<'eip155'>)
-  | ({ namespace: 'solana' } & KitConnectParams<'solana'>)
+export type KitConnectRequest = {
+  [NS in KitNamespace]: { namespace: NS } & KitConnectParams<NS>
+}[KitNamespace]
 
 export type KitDisconnectParams = {
   /** Disconnect one side and keep the other. Omitted, both go. */
@@ -141,21 +144,27 @@ export type KitAdapter<NS extends KitNamespace> = NS extends KitNamespace
   ? KitAdapterCore<NS> & KitNamespaceMembers<NS>
   : never
 
-/** Every namespace side by side, plus the cross-namespace actions. */
+/**
+ * Every namespace side by side, plus the cross-namespace actions. `eip155`
+ * is always there; every other namespace is there when its adapter is
+ * registered on `zeroDevWallet({ adapters })`, which the Solana adapter is
+ * by default. The type lists every namespace the build knows of; a host
+ * that unregisters one reads `undefined` for it at runtime.
+ */
 export type ZeroDevWalletKit = {
-  eip155: KitAdapter<'eip155'>
-  solana: KitAdapter<'solana'>
-  /** Either namespace is connected. */
+  [NS in KitNamespace]: KitAdapter<NS>
+} & {
+  /** Any namespace is connected. */
   isConnected: boolean
-  /** Either namespace is restoring a session after a reload. */
+  /** Any namespace is restoring a session after a reload. */
   isReconnecting: boolean
   connect: (params: KitConnectRequest) => Promise<void>
   disconnect: (params?: KitDisconnectParams) => Promise<void>
 }
 
 export type ZeroDevWalletKitOptions = {
-  /** Restore the Solana session after a reload, the way wagmi's
-   * `reconnectOnMount` restores the EVM one. Default `true`; set `false`
-   * in a host that does not offer Solana. */
+  /** Restore the registered adapters' sessions after a reload, the way
+   * wagmi's `reconnectOnMount` restores the EVM one. Default `true`; set
+   * `false` in a host that offers none of them. */
   reconnectOnMount?: boolean
 }

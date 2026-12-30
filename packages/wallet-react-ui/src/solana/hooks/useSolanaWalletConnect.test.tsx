@@ -3,6 +3,7 @@
  */
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { solanaAdapter } from '../../kit/solana'
 import { createStore } from '../../store'
 import { solanaTestnet } from '../networks'
 import { fakeWcProvider } from '../walletconnect/fakeProvider.fixture'
@@ -69,11 +70,22 @@ describe('useSolanaWalletConnect', () => {
   })
 
   it('builds the wallet for the networks the host declared', async () => {
-    store = createStore({ solana: { networks: [solanaTestnet] } })
+    store = createStore({
+      adapters: [solanaAdapter({ networks: [solanaTestnet] })],
+    })
     connectors.value = [stamped()]
     init.fn.mockResolvedValueOnce(fakeWcProvider())
     const { result } = renderHook(() => useSolanaWalletConnect())
     await waitFor(() => expect(result.current.wallet).not.toBeNull())
     expect(result.current.wallet?.chains).toEqual(['solana:testnet'])
+  })
+
+  it('is disabled, and reads nothing it does not have, when the Solana adapter is not registered', () => {
+    store = createStore({ adapters: [] })
+    connectors.value = [stamped()]
+    const { result } = renderHook(() => useSolanaWalletConnect())
+    expect(result.current.enabled).toBe(false)
+    expect(result.current.wallet).toBeNull()
+    expect(init.fn).not.toHaveBeenCalled()
   })
 })
