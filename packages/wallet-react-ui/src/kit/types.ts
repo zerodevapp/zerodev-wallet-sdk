@@ -1,6 +1,7 @@
 import type { Connector } from 'wagmi'
 import type { WalletInfo } from '../auth/hooks/useWalletInfo.js'
-import type { SolanaStandardWallet } from '../solana/types.js'
+import type { SolanaSigning } from '../solana/signing.js'
+import type { SolanaConnection, SolanaStandardWallet } from '../solana/types.js'
 
 /**
  * The chain families the kit connects external wallets for: EVM through
@@ -63,10 +64,10 @@ export type KitAccount = {
 }
 
 /**
- * One namespace behind one interface: the same members for every namespace,
- * with the namespace's own implementation and parameter types behind them.
+ * The members every namespace has, with the namespace's own implementation
+ * and parameter types behind them.
  */
-export type KitAdapter<NS extends KitNamespace> = KitAccount & {
+export type KitAdapterCore<NS extends KitNamespace> = KitAccount & {
   namespace: NS
   /** Installed wallets the host can offer. Live; empty during server
    * rendering. */
@@ -81,6 +82,43 @@ export type KitAdapter<NS extends KitNamespace> = KitAccount & {
    * than asked to revoke, which such wallets apply to the whole site. */
   disconnect: () => Promise<void>
 }
+
+/** The Solana adapter beyond the core: signing, and the connection behind
+ * it. */
+export type SolanaAdapterMembers = SolanaSigning & {
+  /** The connected wallet, account, public key and chains, for anything the
+   * signing members do not cover: a `@solana/kit` signer, or a library that
+   * takes a Wallet Standard wallet (LiFi's `getWallet`). `null` while
+   * disconnected. Read it; to end the session go through `disconnect`, so
+   * the kit's state follows (a disconnect called on the wallet itself does
+   * reach the kit through the wallet's change event, but only for wallets
+   * that emit one). */
+  connection: SolanaConnection | null
+}
+
+/**
+ * What each namespace adds beyond the core. Solana carries its signing,
+ * since the kit owns that side end to end; EVM adds nothing, because wagmi
+ * is already the host's signing layer there (`useSignMessage`,
+ * `useSendTransaction`, `useAccount().connector` for the raw provider), as
+ * it is under AppKit's wagmi adapter. An interface, so a later adapter can
+ * add its namespace by module augmentation.
+ */
+export interface KitNamespaceMembersMap {
+  eip155: unknown
+  solana: SolanaAdapterMembers
+}
+
+export type KitNamespaceMembers<NS extends KitNamespace> =
+  KitNamespaceMembersMap[NS]
+
+/**
+ * One namespace behind one interface: the shared core plus what the
+ * namespace adds. Hosts generic over namespaces read the core; `kit.solana`
+ * also signs.
+ */
+export type KitAdapter<NS extends KitNamespace> = KitAdapterCore<NS> &
+  KitNamespaceMembers<NS>
 
 /** Every namespace side by side, plus the cross-namespace actions. */
 export type ZeroDevWalletKit = {

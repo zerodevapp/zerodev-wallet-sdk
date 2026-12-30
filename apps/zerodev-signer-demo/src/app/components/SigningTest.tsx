@@ -1,6 +1,6 @@
 "use client";
 
-import { useSolanaWallet, useZeroDevWalletKit } from "@zerodev/wallet-react-ui";
+import { useZeroDevWalletKit } from "@zerodev/wallet-react-ui";
 import { AlertCircle, Check, Copy, Loader2, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useAccount, useSignMessage, useSignTypedData } from "wagmi";
@@ -80,7 +80,7 @@ const shorten = (value: string) =>
  * One signing card for both connected wallets. The payload is shared; the
  * EVM button signs through wagmi (message or EIP-712 typed data) and the
  * Solana button relays the message bytes to the wallet's own
- * `solana:signMessage` feature through the kit's `useSolanaWallet()`. The
+ * `solana:signMessage` feature through the kit's Solana adapter. The
  * kit signs nothing on the Solana side: the wallet shows its prompt and
  * returns an ed25519 signature. Each chain keeps its own result so both
  * signatures can sit side by side.
@@ -103,9 +103,9 @@ export function SigningTest() {
   // Solana side (kit)
   // The dashboard owns the Solana restore; this only reads the slot.
   const solana = useZeroDevWalletKit({ namespace: "solana", reconnectOnMount: false });
-  const solanaHandle = useSolanaWallet();
   const solanaWalletName = solana.walletInfo?.name ?? "Solana wallet";
-  const solanaCanSign = solana.isConnected && solanaHandle?.signMessage != null;
+  const solanaCanSign =
+    solana.isConnected && solana.features.includes("solana:signMessage");
 
   const samplePayload = mode === "message" ? message : JSON.stringify(typedData, null, 2);
   const hasModifiedPayload = payload !== samplePayload;
@@ -151,12 +151,12 @@ export function SigningTest() {
   };
 
   const handleSignSolana = async () => {
-    if (!solanaHandle?.signMessage) return;
+    if (!solanaCanSign) return;
     setError(null);
     setResults((prev) => ({ ...prev, solana: undefined }));
     setIsSigningSolana(true);
     try {
-      const { signature } = await solanaHandle.signMessage(
+      const { signature } = await solana.signMessage(
         new TextEncoder().encode(payload),
       );
       setResult("solana", {

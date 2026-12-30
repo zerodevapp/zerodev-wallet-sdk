@@ -1,6 +1,9 @@
 "use client";
 
-import { useSolanaWallet } from "@zerodev/wallet-react-ui";
+import {
+  type SolanaSigningFeature,
+  useZeroDevWalletKit,
+} from "@zerodev/wallet-react-ui";
 import { AlertCircle, Check, Loader2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "../../lib/utils";
@@ -11,8 +14,8 @@ type MethodKey = "signMessage" | "signTransaction" | "signAndSendTransaction";
 interface Method {
   key: MethodKey;
   label: string;
-  /** The Wallet Standard feature the handle method is built from. */
-  feature: string;
+  /** The Wallet Standard feature the adapter method is built from. */
+  feature: SolanaSigningFeature;
   /** What the call returns, so a run row says what its hex actually is. */
   output: string;
 }
@@ -75,7 +78,12 @@ const shortHex = (hex: string) =>
  * Relays signing requests to the connected Solana wallet.
  */
 export function SolanaSigningTest() {
-  const handle = useSolanaWallet();
+  // The connector status card owns the Solana restore; this only reads
+  // the slot.
+  const solana = useZeroDevWalletKit({
+    namespace: "solana",
+    reconnectOnMount: false,
+  });
   const [message, setMessage] = useState("Solana QA lab message");
   const [transactionHex, setTransactionHex] = useState("");
   const [runs, setRuns] = useState<SignRun[]>([]);
@@ -89,13 +97,11 @@ export function SolanaSigningTest() {
   const call = async (
     method: MethodKey,
   ): Promise<Pick<SignRun, "output" | "walletSigned">> => {
-    if (!handle) throw new Error("No Solana wallet connected");
+    if (!solana.connection) throw new Error("No Solana wallet connected");
 
     if (method === "signMessage") {
-      const sign = handle.signMessage;
-      if (!sign) throw new Error("The account exposes no solana:signMessage");
       const sent = new TextEncoder().encode(message);
-      const { signature, signedMessage } = await sign(sent);
+      const { signature, signedMessage } = await solana.signMessage(sent);
       return {
         output: toHex(signature),
         ...(sameBytes(sent, signedMessage)
@@ -109,18 +115,10 @@ export function SolanaSigningTest() {
     const transaction = fromHex(transactionHex);
 
     if (method === "signTransaction") {
-      const sign = handle.signTransaction;
-      if (!sign) {
-        throw new Error("The account exposes no solana:signTransaction");
-      }
-      return { output: toHex(await sign(transaction)) };
+      return { output: toHex(await solana.signTransaction(transaction)) };
     }
 
-    const send = handle.signAndSendTransaction;
-    if (!send) {
-      throw new Error("The account exposes no solana:signAndSendTransaction");
-    }
-    return { output: toHex(await send(transaction)) };
+    return { output: toHex(await solana.signAndSendTransaction(transaction)) };
   };
 
   const fire = (method: MethodKey) => {
@@ -137,7 +135,7 @@ export function SolanaSigningTest() {
     <div
       className="flex h-full flex-col rounded-lg border border-gray-200 bg-white p-4 sm:p-5"
       data-testid="case-solana-signing"
-      data-connected={String(handle !== null)}
+      data-connected={String(solana.connection !== null)}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -146,8 +144,9 @@ export function SolanaSigningTest() {
           </h3>
           <p className="mt-1 text-sm text-gray-500">
             Each method is relayed to the wallet&apos;s own Wallet Standard
-            feature. A method reads <code>null</code> unless the wallet and the
-            connected account both declare it.
+            feature. A method the wallet and the connected account do not
+            both declare rejects with{" "}
+            <code>SolanaFeatureUnsupportedError</code>.
           </p>
         </div>
         {runs.length > 0 && (
@@ -161,7 +160,7 @@ export function SolanaSigningTest() {
         )}
       </div>
 
-      {handle === null && (
+      {solana.connection === null && (
         <p
           className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
           data-testid="solana-signing-disconnected"
@@ -216,7 +215,7 @@ export function SolanaSigningTest() {
 
       <ul className="mt-4 space-y-2" data-testid="solana-handles">
         {METHODS.map((method) => {
-          const available = Boolean(handle?.[method.key]);
+          const available = solana.features.includes(method.feature);
           return (
             <li
               key={method.key}
@@ -237,7 +236,7 @@ export function SolanaSigningTest() {
                       : "bg-gray-200 text-gray-600",
                   )}
                 >
-                  {available ? "available" : "null"}
+                  {available ? "available" : "unsupported"}
                 </span>
                 <button
                   onClick={() => fire(method.key)}

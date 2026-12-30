@@ -32,9 +32,11 @@ export type SolanaConnectionStatus =
   | 'connected'
 
 /**
- * The connected Solana wallet, as the host app consumes it. The kit signs
- * nothing: hosts take `wallet` + `account` and sign through the wallet's own
- * `solana:*` features (for example with `@solana/kit`).
+ * The connected Solana wallet, as the host app consumes it
+ * (`kit.solana.connection`). The kit signs nothing: `kit.solana`'s signing
+ * members relay to the wallet's own `solana:*` features, and `wallet` +
+ * `account` are here for anything else (a `@solana/kit` signer, a library
+ * that takes a Wallet Standard wallet).
  */
 export type SolanaConnection = {
   source: SolanaConnectionSource

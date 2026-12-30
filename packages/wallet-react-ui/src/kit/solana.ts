@@ -16,6 +16,7 @@ import {
 import { useSolanaAutoReconnect } from '../solana/hooks/useSolanaAutoReconnect.js'
 import { useSolanaWalletConnect } from '../solana/hooks/useSolanaWalletConnect.js'
 import { useSolanaWallets } from '../solana/hooks/useSolanaWallets.js'
+import { buildSolanaSigning } from '../solana/signing.js'
 import type { SolanaStandardWallet } from '../solana/types.js'
 import {
   type AdapterContext,
@@ -150,6 +151,11 @@ export function useSolanaAdapter(
     restore && !restoreSettled && sliceStatus === 'disconnected'
   const status: KitAccountStatus = restorePending ? 'reconnecting' : sliceStatus
 
+  // Bound to the connection alone, so the methods keep their identity
+  // across status, wallet-list and wallet-info changes, and a host can hang
+  // an effect or a callback off them.
+  const signing = useMemo(() => buildSolanaSigning(connection), [connection])
+
   return useMemo(
     () => ({
       namespace: 'solana',
@@ -162,7 +168,18 @@ export function useSolanaAdapter(
       walletConnect,
       connect: (params) => connectSolana({ store, config }, params),
       disconnect: () => disconnectSolana({ store, config }),
+      connection,
+      ...signing,
     }),
-    [status, connection, walletInfo, wallets, walletConnect, store, config],
+    [
+      status,
+      connection,
+      walletInfo,
+      wallets,
+      walletConnect,
+      store,
+      config,
+      signing,
+    ],
   )
 }
