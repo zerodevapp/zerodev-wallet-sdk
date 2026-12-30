@@ -121,13 +121,14 @@ await wallet.auth({
 });
 ```
 
-### OAuth (Google)
+### OAuth (Google, X)
 
 ```typescript
 // Backend handles PKCE and token exchange - no client-side OAuth library needed
 await wallet.auth({
   type: 'oauth',
-  provider: 'google'
+  provider: 'google', // or 'x'
+  sessionId, // the `session_id` the backend adds to your redirect URL
 });
 ```
 

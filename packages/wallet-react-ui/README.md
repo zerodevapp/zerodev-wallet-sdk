@@ -154,16 +154,18 @@ import { ConnectWallet, SignUp } from '@zerodev/wallet-react-ui'
 - `<SignUp>` (the root) owns the shared page state and the consent gate: when
   either terms URL is set, a checkbox appears and every method is blocked
   until the user agrees. `emailAuthMethod` picks the email verification flow.
-- Units: `SignUp.Passkey`, `SignUp.Google`, `SignUp.Email`, `SignUp.Wallet`,
-  `SignUp.WalletConnect`, `SignUp.InstalledWallets`, `SignUp.MoreWallets`,
+- Units: `SignUp.Passkey`, `SignUp.Google`, `SignUp.X`, `SignUp.Email`,
+  `SignUp.Wallet`, `SignUp.WalletConnect`, `SignUp.InstalledWallets`, `SignUp.MoreWallets`,
   `SignUp.Divider`. Order and presence are yours; while one method is in
   flight, the others disable themselves. While the embedded wallet is signed
-  in, `Passkey`, `Google` and `Email` render nothing: they would start a
+  in, `Passkey`, `Google`, `X` and `Email` render nothing: they would start a
   second login over the live session, and an installed wallet that is
   already connected reads as CONNECTED and cannot be connected again. A
   `Divider` hides itself when nothing
   renders above or below it, or when it directly follows another divider, so
   a composition keeps reading right whichever units are present.
+- `SignUp.X` logs the user in with X. It is not part of `SignUp.Default`,
+  because the project needs its own X app, verified in the ZeroDev dashboard.
 - `SignUp.Wallet` pins one external wallet as its own row. `walletId` is the
   `WalletId` union (e.g. `'metamask'`, `'coinbase'`, `'rabby'`); the row
   connects the wallet when a live connector claims it (browser extension or a
@@ -313,7 +315,7 @@ const handle = useSolanaWallet()              // signing: signMessage, signTrans
 | `zeroDevWallet` | wagmi connector with kit-specific auth extensions. |
 | `zeroDevWalletConnect` | WalletConnect connector preconfigured for the kit (`showQrModal: false`). |
 | `<ConnectWallet />` | Renders the current auth step (sign-in, OTP, verifying, etc.). Props: `logo`, `renderSignUp`, `size`, `onClose`. |
-| `<SignUp />` | Compound sign-up page: `SignUp.Default` plus the composable units (`Passkey`, `Google`, `Email`, `Wallet`, `WalletConnect`, `InstalledWallets`, `MoreWallets`, `Divider`). |
+| `<SignUp />` | Compound sign-up page: `SignUp.Default` plus the composable units (`Passkey`, `Google`, `X`, `Email`, `Wallet`, `WalletConnect`, `InstalledWallets`, `MoreWallets`, `Divider`). |
 | `useAuth` | Read / drive the auth flow state. |
 | `useZeroDevWalletKit` | One adapter per namespace (`eip155`, `solana`): status, address, wallet identity, installed wallets, `connect`, `disconnect`; or all adapters plus the cross-namespace `connect` / `disconnect`. |
 | `useSolanaWallet` | The connected Solana wallet's signing handle (relayed to the wallet's own features). |
