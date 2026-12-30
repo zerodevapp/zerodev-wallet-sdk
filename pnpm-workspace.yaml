@@ -17,14 +17,16 @@ overrides:
   # move. Expect two "unmet peer zod" warnings under @reown/appkit-wallet on a full
   # re-resolution; they refer to that same ignored 3.22.4 copy.
   'zod@>=4 <4.6.6': '^4.6.6'
-  # node-forge 1.4.4 rejects multi-prime RSA private keys, which 1.4.3 read as
-  # two-prime keys and signed with, leaking a factor of the modulus
-  # (GHSA-w73w-hhm4-q25p). 1.4.3 patched the TLS client crash and forge.http
-  # ReDoS advisories of 2026-11-10 (GHSA-w4xr-hqv8-ch44, GHSA-6cv4-p8m7-4r25,
-  # GHSA-j8rw-jp99-435v, GHSA-6889-vf6x-f3g5), on top of the PEM, TLS,
-  # PKCS#12, X.509 and ASN.1 ones 1.4.1 did (GHSA-7wch-p9px-956x and others).
-  # @expo/cli and @expo/code-signing-certificates declare ^1.4.0.
-  'node-forge@<1.4.4': '^1.4.4'
+  # node-forge 1.5.0 (2026-12-27) is the floor for the X.509 chain verification,
+  # TLS session, forge.http host name and DoS advisories published through
+  # 2026-12-29 (GHSA-9qhm-wq3j-j774, GHSA-6jp5-wpxx-g65c, GHSA-j9p8-jr9h-jf4f and
+  # the 1.4.5 and 1.4.6 batches: GHSA-q5xr-2c22-5qfr, GHSA-m29p-c7xq-xwj3,
+  # GHSA-4f2g-8g52-xpr2, GHSA-wh4r-fjr5-fj52 and others). 1.4.4 had fixed the
+  # multi-prime RSA key leak (GHSA-w73w-hhm4-q25p) and 1.4.3 the 2026-11-10
+  # TLS and forge.http ReDoS batch. @expo/cli and
+  # @expo/code-signing-certificates declare ^1.4.0, which admits 1.5.0; the
+  # override keeps the floor if a future dependency declares less.
+  'node-forge@<1.5.0': '^1.5.0'
   # ws 8.23.0 caps the pong frames it buffers for a peer that floods pings and
   # stops reading (GHSA-37g9-w4hg-h9qr). viem pins ws 8.21.0 exactly through
   # 2.58.8 and moved to 8.23.1 in 2.58.10 (verified 2026-12-09), which is above
@@ -54,6 +56,11 @@ overrides:
   # exactly, so a lockfile bump cannot reach that copy. Remove once they move to
   # >=1.53.1.
   'es-toolkit@>=1.26.0 <1.53.1': '^1.53.1'
+  # ua-parser-js 1.0.42 (2026-12-03) fixes a polynomial ReDoS in its Naver and
+  # Archos detection (GHSA-xmcr-vgrj-vxj8). fbjs declares ^1.0.35, which admits
+  # it, but only the expo-example app reaches it through react-native-web, and
+  # the override keeps the floor if a future dependency declares less.
+  'ua-parser-js@>=1.0.0 <1.0.42': '^1.0.42'
 
 # Security: Only install packages that are at least 24 hours old (1440 minutes)
 # This helps protect against typosquatting and malicious packages
