@@ -17,7 +17,7 @@ import {
   TokenSummary,
   Wrapper,
 } from '@zerodev/react-ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getOnrampStatus, type OnrampConfig } from '../../client'
 import {
   format,
@@ -42,6 +42,8 @@ export type Purchase = OnrampConfig & {
 }
 
 const STATUS_POLL_MS = 5_000
+/** How long the status is looked up for before the user is told it stopped. */
+const STATUS_POLL_FOR_MS = 30 * 60_000
 /** Consecutive status lookups that may fail before the user is told. */
 const STATUS_FAILURES_SHOWN = 3
 
@@ -88,13 +90,16 @@ export function PurchaseStatus({
     transaction: null,
   })
   const [failures, setFailures] = useState(0)
+  const [gaveUp, setGaveUp] = useState(false)
+  const polls = useRef(0)
   const status = session.status
 
   // One lookup at a time, the next one after the previous settled, so that a
   // slow answer can never overwrite a newer one. `failed` is not final: the
-  // user can still succeed with another card, so only `completed` stops it.
+  // user can still succeed with another card, so only `completed` stops it,
+  // or half an hour: a tab left open must not poll the API for ever.
   useEffect(() => {
-    if (status === 'completed') return
+    if (status === 'completed' || gaveUp) return
     const abort = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
@@ -113,14 +118,20 @@ export function PurchaseStatus({
         if (abort.signal.aborted) return
         setFailures((count) => count + 1)
       }
-      if (!abort.signal.aborted) timer = setTimeout(poll, STATUS_POLL_MS)
+      if (abort.signal.aborted) return
+      polls.current += 1
+      if (polls.current * STATUS_POLL_MS >= STATUS_POLL_FOR_MS) {
+        setGaveUp(true)
+        return
+      }
+      timer = setTimeout(poll, STATUS_POLL_MS)
     }
     timer = setTimeout(poll, STATUS_POLL_MS)
     return () => {
       abort.abort()
       clearTimeout(timer)
     }
-  }, [baseUrl, projectId, environment, sessionId, status])
+  }, [baseUrl, projectId, environment, sessionId, status, gaveUp])
 
   const [paid, sent, delivered] = STEPS[status]
   // What settled, where the provider reported it; the quote until then.
@@ -187,10 +198,17 @@ export function PurchaseStatus({
         <Text role="status" className="zd:text-body2 zd:text-neutral-secondary">
           {STATUS_NOTE[status]}
         </Text>
-        {failures >= STATUS_FAILURES_SHOWN && (
+        {gaveUp ? (
           <Text className="zd:text-body3 zd:text-neutral-tertiary">
-            We cannot reach the status right now and keep trying.
+            We stopped checking after 30 minutes. A payment you made still goes
+            through.
           </Text>
+        ) : (
+          failures >= STATUS_FAILURES_SHOWN && (
+            <Text className="zd:text-body3 zd:text-neutral-tertiary">
+              We cannot reach the status right now and keep trying.
+            </Text>
+          )
         )}
         {!over && (
           <Text className="zd:text-body3 zd:text-neutral-tertiary">

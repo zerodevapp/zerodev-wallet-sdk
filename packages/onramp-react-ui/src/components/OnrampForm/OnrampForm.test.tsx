@@ -107,11 +107,52 @@ it('understands a decimal comma', async () => {
   )
 })
 
-it('waits for an address before asking for a quote', async () => {
+it('waits for a whole address before asking for a quote', async () => {
   render(<OnrampForm {...props} walletAddress={undefined} />)
   await screen.findByText('USDC')
+  const address = screen.getByLabelText('Wallet address')
+  fireEvent.change(address, { target: { value: '0x0f7825ca1fb359e3' } })
   await new Promise((resolve) => setTimeout(resolve, 600))
   expect(client.getOnrampQuotes).not.toHaveBeenCalled()
+  expect(screen.queryByRole('status')).toBeNull()
+  fireEvent.change(address, { target: { value: props.walletAddress } })
+  await waitFor(() => expect(client.getOnrampQuotes).toHaveBeenCalledTimes(1))
+})
+
+it('takes a quote whose amount the provider rounded, but not a stale one', async () => {
+  // Meld echoes the amount rounded to the currency: 20.123456 comes back as 20.12.
+  vi.mocked(client.getOnrampQuotes).mockImplementation(
+    async ({ fiatAmount }) => [
+      {
+        ...quote('TRANSAK', '18.9'),
+        fiatAmount: Math.round(fiatAmount * 100) / 100,
+      },
+    ],
+  )
+  render(<OnrampForm {...props} />)
+  await waitFor(() => expect(button()).toHaveProperty('disabled', false))
+  fireEvent.change(screen.getByLabelText('Amount'), {
+    target: { value: '20.123456' },
+  })
+  await screen.findByText('18.9')
+  expect(button()).toHaveProperty('disabled', false)
+  // The next quote never arrives: the old one must not be sold.
+  vi.mocked(client.getOnrampQuotes).mockReturnValue(new Promise(() => {}))
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '30' } })
+  await waitFor(() => expect(button()).toHaveProperty('disabled', true))
+  expect(screen.queryByText('18.9')).toBeNull()
+})
+
+it('reads only plain decimal amounts', async () => {
+  render(<OnrampForm {...props} />)
+  await waitFor(() => expect(button()).toHaveProperty('disabled', false))
+  const calls = vi.mocked(client.getOnrampQuotes).mock.calls.length
+  fireEvent.change(screen.getByLabelText('Amount'), {
+    target: { value: '0x10' },
+  })
+  await waitFor(() => expect(button()).toHaveProperty('disabled', true))
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  expect(vi.mocked(client.getOnrampQuotes).mock.calls.length).toBe(calls)
 })
 
 it('opens the provider and keeps asking for the status', async () => {

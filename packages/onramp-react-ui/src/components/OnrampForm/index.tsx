@@ -40,8 +40,13 @@ type Values = {
 
 /** The options, together with the request that produced them. */
 type Loaded = { key: string; options: OnrampOptions }
+/** The best quote, together with the request that produced it. */
+type Quoted = { key: string; quote: OnrampQuote }
 
 const QUOTE_DELAY_MS = 500
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/
+/** Digits and one dot: Number() would also take "0x10" or "1e3". */
+const AMOUNT = /^\d+\.?\d*$/
 
 export function OnrampForm({
   baseUrl,
@@ -55,7 +60,7 @@ export function OnrampForm({
     amount: '100',
   })
   const [loaded, setLoaded] = useState<Loaded>()
-  const [quote, setQuote] = useState<OnrampQuote>()
+  const [quoted, setQuoted] = useState<Quoted>()
   const [quoting, setQuoting] = useState(false)
   const [purchase, setPurchase] = useState<Purchase>()
   const [buying, setBuying] = useState(false)
@@ -98,15 +103,27 @@ export function OnrampForm({
     values.fiatCurrency ?? options?.defaultFiatCurrency,
   )
   const walletAddress = fixedAddress ?? values.walletAddress
-  const fiatAmount = Number(values.amount)
+  const fiatAmount = AMOUNT.test(values.amount) ? Number(values.amount) : 0
+  // A half-typed address is not asked about: the API would only say it is invalid.
   const complete =
     available &&
     !!country &&
     !!token &&
     !!paymentMethod &&
     !!fiatCurrency &&
-    !!walletAddress &&
+    ADDRESS.test(walletAddress) &&
     fiatAmount > 0
+  // A quote counts only for the request it answered. The provider echoes the
+  // amount rounded to the currency, so the answer cannot be matched by value.
+  const quoteKey = [
+    key,
+    country,
+    fiatCurrency,
+    fiatAmount,
+    paymentMethod,
+    token,
+    walletAddress,
+  ].join('\0')
 
   useEffect(() => {
     const abort = new AbortController()
@@ -130,7 +147,7 @@ export function OnrampForm({
   // starts it again, so the next purchase never shows the previous offer.
   const showingForm = purchase === undefined
   useEffect(() => {
-    setQuote(undefined)
+    setQuoted(undefined)
     if (
       !showingForm ||
       !complete ||
@@ -157,7 +174,7 @@ export function OnrampForm({
         signal: abort.signal,
       })
         .then(
-          ([best]) => setQuote(best),
+          ([best]) => setQuoted({ key: quoteKey, quote: best }),
           (error: Error) => {
             if (!abort.signal.aborted) setMessage(error.message)
           },
@@ -183,18 +200,13 @@ export function OnrampForm({
     paymentMethod,
     token,
     walletAddress,
+    quoteKey,
   ])
 
   const selectedToken = tokens.find(({ code }) => code === token)
   // Everything the quote was made for is still what is on screen.
-  const ready =
-    !!quote &&
-    !!options &&
-    !!selectedToken &&
-    quote.token === token &&
-    quote.fiatCurrency === fiatCurrency &&
-    quote.fiatAmount === fiatAmount &&
-    quote.paymentMethod === paymentMethod
+  const quote = quoted?.key === quoteKey ? quoted.quote : undefined
+  const ready = !!quote && !!options && !!selectedToken
 
   const buy = async () => {
     if (

@@ -40,11 +40,16 @@ export function Pill({
   const interactive = Boolean(onClick) && !disabled
 
   // A host that renders the pill through `asChild`, such as a Radix Select
-  // trigger, brings its own key handling, role and click handler. Its key
-  // handler runs first; the button fallback only acts on keys it left alone.
+  // trigger, brings its own key handling, role and click handler. The keys it
+  // leaves alone are left alone on purpose (Space during a typeahead search),
+  // and its click handler needs an event, so the button fallback is only for
+  // a pill with no key handler of its own.
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    onKeyDown?.(event)
-    if (!interactive || event.defaultPrevented) return
+    if (onKeyDown) {
+      onKeyDown(event)
+      return
+    }
+    if (!interactive) return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       onClick?.()

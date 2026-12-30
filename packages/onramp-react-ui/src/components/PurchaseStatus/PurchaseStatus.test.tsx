@@ -134,6 +134,27 @@ it('keeps looking after a failed purchase, which can still complete', async () =
   }
 })
 
+it('stops looking after half an hour and says so', async () => {
+  vi.useFakeTimers()
+  try {
+    vi.mocked(client.getOnrampStatus).mockResolvedValue({
+      status: 'waiting',
+      transaction: null,
+    })
+    render(<PurchaseStatus purchase={purchase()} onBack={() => {}} />)
+    await act(() => vi.advanceTimersByTimeAsync(30 * 60_000))
+    expect(client.getOnrampStatus).toHaveBeenCalledTimes(360)
+    expect(
+      screen.getByText(/We stopped checking after 30 minutes/),
+    ).toBeTruthy()
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(client.getOnrampStatus).toHaveBeenCalledTimes(360)
+    expect(screen.getByRole('button', { name: 'Start over' })).toBeTruthy()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('tells the user when the status cannot be reached, and keeps trying', async () => {
   vi.useFakeTimers()
   try {

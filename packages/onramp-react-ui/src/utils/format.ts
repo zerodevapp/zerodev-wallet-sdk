@@ -18,16 +18,28 @@ export function paymentMethodName(
   )
 }
 
-/** For display only. Rounds down, so it never promises too much. */
+/**
+ * For display only. Rounds down, so it never promises too much. An amount too
+ * small for six decimals shows its first digits instead of a plain 0.
+ */
 export function format(amount: string): string {
-  return Number(amount).toLocaleString('en-US', {
+  const value = Number(amount)
+  // roundingMode is ES2023, not in our TypeScript lib yet.
+  const text = value.toLocaleString('en-US', {
     maximumFractionDigits: 6,
-    roundingMode: 'floor', // ES2023, not in our TypeScript lib yet
+    roundingMode: 'floor',
   } as Intl.NumberFormatOptions)
+  if (value > 0 && Number(text.replace(/,/g, '')) === 0) {
+    return value.toLocaleString('en-US', {
+      maximumSignificantDigits: 3,
+      roundingMode: 'floor',
+    } as Intl.NumberFormatOptions)
+  }
+  return text
 }
 
 /**
- * An amount of money. A `rate` keeps more digits, since a unit price can be
+ * An amount of money. A `rate` keeps four decimals, since a unit price can be
  * small. A positive amount that would round to zero shows as less than the
  * currency's smallest unit instead, so that a fee never reads as free.
  */
@@ -41,11 +53,11 @@ export function formatFiat(
     formatter = new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency,
-      ...(kind === 'rate' && { maximumFractionDigits: 6 }),
+      ...(kind === 'rate' && { maximumFractionDigits: 4 }),
     })
   } catch {
     // An unknown currency code: Intl throws.
-    return `${amount.toFixed(kind === 'rate' ? 6 : 2)} ${currency}`
+    return `${amount.toFixed(kind === 'rate' ? 4 : 2)} ${currency}`
   }
   const text = formatter.format(amount)
   if (kind === 'amount' && amount > 0 && formatter.format(0) === text) {
