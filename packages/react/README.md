@@ -5,7 +5,7 @@ React hooks and Wagmi connector for ZeroDev Wallet SDK with EIP-7702 gasless tra
 ## Features
 
 - **Wagmi Integration** - Works seamlessly with the Wagmi ecosystem
-- **Multiple Auth Methods** - Passkey (WebAuthn), Email OTP, OAuth (Google)
+- **Multiple Auth Methods** - Passkey (WebAuthn), Email OTP, OAuth (Google, X)
 - **Gasless Transactions** - All transactions are gasless via EIP-7702
 - **Session Management** - Auto-refresh with configurable thresholds
 - **Multi-Chain** - Lazy kernel account creation per chain
@@ -140,7 +140,7 @@ await registerPasskey.mutateAsync()
 await loginPasskey.mutateAsync()
 ```
 
-### OAuth (Google)
+### OAuth (Google, X)
 
 ```typescript
 const authenticateOAuth = useAuthenticateOAuth()
@@ -151,6 +151,8 @@ await authenticateOAuth.mutateAsync({
   provider: OAUTH_PROVIDERS.GOOGLE
 })
 ```
+
+For X, pass `OAUTH_PROVIDERS.X`. The project needs its own X app, verified in the ZeroDev dashboard.
 
 ### Email Magic Link
 
@@ -392,7 +394,7 @@ All hooks follow the TanStack Query mutation pattern:
 
 - `useRegisterPasskey()` - Register with passkey
 - `useLoginPasskey()` - Login with passkey
-- `useAuthenticateOAuth()` - OAuth (Google popup)
+- `useAuthenticateOAuth()` - OAuth (Google or X popup)
 - `useSendMagicLink()` - Send magic link via email
 - `useVerifyMagicLink()` - Verify magic link code
 - `useSendOTP()` - Send OTP via email
@@ -409,6 +411,17 @@ All hooks follow the TanStack Query mutation pattern:
 ### Constants
 
 - `OAUTH_PROVIDERS.GOOGLE` - Google OAuth provider constant
+- `OAUTH_PROVIDERS.X` - X OAuth provider constant
+
+### Login URL checks
+
+The OAuth hooks run these before opening the login page. Call them yourself only if you fetch the login URL with `getOAuthLoginUrl`.
+
+- `verifyOAuthLoginUrl(provider, loginUrl, publicKey)` - Runs the check for the given provider
+- `verifyGoogleLoginUrl(loginUrl, publicKey)` - Requires `https`, Google's host and the session key's nonce
+- `verifyXLoginUrl(loginUrl, publicKey)` - Requires `https`, X's authorize page and the session key's nonce
+
+Google copies the nonce into its ID token, which ties the login to the session key. X ignores the nonce, so an X login relies on the ZeroDev backend for that.
 
 ### Types
 

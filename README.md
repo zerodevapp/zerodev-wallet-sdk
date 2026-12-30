@@ -152,9 +152,9 @@ registerPasskey.mutate()
 loginPasskey.mutate()
 ```
 
-### OAuth (Google)
+### OAuth (Google, X)
 
-Social login with Google. The backend handles PKCE and token exchange — no client-side OAuth library needed.
+Social login with Google or X. The backend handles PKCE and token exchange — no client-side OAuth library needed.
 
 ```typescript
 const authenticateOAuth = useAuthenticateOAuth()
@@ -162,6 +162,8 @@ const authenticateOAuth = useAuthenticateOAuth()
 // Opens popup, SDK handles everything automatically
 authenticateOAuth.mutate({ provider: OAUTH_PROVIDERS.GOOGLE })
 ```
+
+For X, pass `OAUTH_PROVIDERS.X`. The project needs its own X app, verified in the ZeroDev dashboard.
 
 ### Email Magic Link
 

@@ -1,4 +1,9 @@
-export type AuthMethod = 'email' | 'google' | 'passkey' | 'external-wallet'
+export type AuthMethod =
+  | 'email'
+  | 'google'
+  | 'x'
+  | 'passkey'
+  | 'external-wallet'
 
 export type AuthStep =
   | 'sign-up'

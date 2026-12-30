@@ -163,9 +163,10 @@ export type ZeroDevWalletActions = {
   getParentOrgId: () => Promise<GetParentOrgIdReturnType>
 
   /**
-   * Fetches the Google OAuth authorization URL from the backend.
-   * The caller must verify the URL's `nonce` against `sha256(utf8(publicKey))`
-   * before opening it (audit finding TOB-KMS-1).
+   * Fetches the Google or X OAuth authorization URL from the backend.
+   * The caller must verify the URL's host and its `nonce` against
+   * `sha256(utf8(publicKey))` before opening it (audit finding TOB-KMS-1).
+   * X ignores the `nonce`, so for X the backend binds the login to the key.
    */
   getOAuthLoginUrl: (
     params: GetOAuthLoginUrlParameters,
