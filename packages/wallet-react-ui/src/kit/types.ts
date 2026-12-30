@@ -19,11 +19,16 @@ export type KitAccountStatus =
   | 'reconnecting'
   | 'connected'
 
-/** What a namespace connects: a wagmi connector announced through EIP-6963
- * for EVM, a Wallet Standard wallet for Solana. */
-export type KitWallet<NS extends KitNamespace> = NS extends 'eip155'
-  ? Connector
-  : SolanaStandardWallet
+/** What each namespace connects: a wagmi connector announced through
+ * EIP-6963 for EVM, a Wallet Standard wallet for Solana. An interface, like
+ * `KitNamespaceMembersMap`, so a later adapter adds its own by module
+ * augmentation. */
+export interface KitWalletMap {
+  eip155: Connector
+  solana: SolanaStandardWallet
+}
+
+export type KitWallet<NS extends KitNamespace> = KitWalletMap[NS]
 
 /**
  * `connect` parameters, per namespace. Both external-wallet namespaces take
@@ -129,8 +134,12 @@ export type KitNamespaceMembers<NS extends KitNamespace> =
  * namespace adds. Hosts generic over namespaces read the core; `kit.solana`
  * also signs.
  */
-export type KitAdapter<NS extends KitNamespace> = KitAdapterCore<NS> &
-  KitNamespaceMembers<NS>
+// Distributive on purpose: `KitAdapter<KitNamespace>` is the union of the
+// per-namespace adapters, which is what a namespace held in a variable
+// resolves to at runtime, not one adapter with every namespace's members.
+export type KitAdapter<NS extends KitNamespace> = NS extends KitNamespace
+  ? KitAdapterCore<NS> & KitNamespaceMembers<NS>
+  : never
 
 /** Every namespace side by side, plus the cross-namespace actions. */
 export type ZeroDevWalletKit = {
