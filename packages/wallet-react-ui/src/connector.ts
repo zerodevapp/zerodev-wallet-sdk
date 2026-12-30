@@ -9,6 +9,7 @@ import {
 } from '@zerodev/wallet-react'
 import { AuthFlowDismissedError } from './auth/utils/isCancellationError.js'
 import { readEvmConnectionsAtLoad } from './solana/evmAdoptionGuard.js'
+import type { SolanaNetworksConfig } from './solana/networks.js'
 import { createStore } from './store.js'
 import type { Request, RequestMethod } from './types.js'
 import { version } from './version.js'
@@ -21,9 +22,14 @@ const DEFAULT_SIGNING_PROMPT_METHODS: RequestMethod[] = [
   'eth_signTypedData_v4',
 ]
 
-/** The kit connector takes exactly the base connector's param
- We alias it to leave room for expansion */
-export type ZeroDevKitConnectorParams = ZeroDevWalletConnectorParams
+/** The base connector's params, plus what the kit adds of its own. */
+export type ZeroDevKitConnectorParams = ZeroDevWalletConnectorParams & {
+  /** The Solana clusters the app runs on and which one signing targets
+   * by default. Omitted, mainnet and devnet with mainnet current. The
+   * WalletConnect door (`zeroDevWalletConnect({ solana: true })`) proposes
+   * these to the wallet. */
+  solana?: SolanaNetworksConfig | undefined
+}
 
 function requireUserConfirmation(
   store: ReturnType<typeof createStore>,
@@ -65,11 +71,14 @@ function waitForAuthFlow(store: ReturnType<typeof createStore>): Promise<void> {
 export function zeroDevWallet(
   params: ZeroDevKitConnectorParams,
 ): CreateConnectorFn {
+  const { solana, ...baseParams } = params
   const baseFactory = baseZeroDevWallet({
-    ...params,
+    ...baseParams,
     sdkVersion: params.sdkVersion ?? `@zerodev/wallet-react-ui@${version}`,
   })
-  const store = createStore()
+  // Validated here, at config time, so a bad network declaration fails the
+  // app's boot with its message rather than the first signing call.
+  const store = createStore({ solana })
 
   return (wagmiConfig) => {
     const connector = baseFactory(wagmiConfig)

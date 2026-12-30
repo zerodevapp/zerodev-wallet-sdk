@@ -5,6 +5,7 @@ import type { WalletAccount } from '@wallet-standard/base'
 import type { StandardEventsChangeProperties } from '@wallet-standard/features'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createStore } from '../store'
+import { solanaDevnet, solanaMainnet } from './networks'
 import type { SolanaStandardWallet } from './types'
 
 const SOL_ADDRESS = '7S3P4HxJpyyigGzodYwHtCxZyUQe9JiBMHyRWXArAaKv'
@@ -85,6 +86,36 @@ beforeEach(() => {
 })
 
 describe('solana store slice', () => {
+  it('starts on the default chain with the declared networks, and switches within them', () => {
+    const store = createStore()
+    const { solana } = store.getState()
+    expect(solana.networks.map((n) => n.chain)).toEqual([
+      'solana:mainnet',
+      'solana:devnet',
+    ])
+    expect(solana.chain).toBe('solana:mainnet')
+    solana.switchChain('solana:devnet')
+    expect(store.getState().solana.chain).toBe('solana:devnet')
+    expect(() => solana.switchChain('solana:testnet')).toThrow(
+      'solana:testnet is not among the declared Solana networks (solana:mainnet, solana:devnet)',
+    )
+    expect(store.getState().solana.chain).toBe('solana:devnet')
+  })
+
+  it('takes the declared networks and default chain', () => {
+    const own = createStore({
+      solana: { networks: [solanaDevnet, solanaMainnet] },
+    })
+    expect(own.getState().solana.chain).toBe('solana:devnet')
+    const chosen = createStore({
+      solana: {
+        networks: [solanaDevnet, solanaMainnet],
+        defaultChain: 'solana:mainnet',
+      },
+    })
+    expect(chosen.getState().solana.chain).toBe('solana:mainnet')
+  })
+
   it('connects, picks the Solana account and remembers the wallet', async () => {
     const store = createStore()
     const evmLooking = account(`0x${'a'.repeat(40)}`, ['eip155:1'])

@@ -3,7 +3,9 @@
  * must match what the runtime hands back, whichever way the options are
  * written. A mismatch here is a call that type-checks and then throws.
  */
+import type { SolanaChain } from '@solana/wallet-standard-chains'
 import { describe, expectTypeOf, it } from 'vitest'
+import type { SolanaNetwork } from '../solana/networks'
 import type { SolanaSigning } from '../solana/signing'
 import type { SolanaConnection } from '../solana/types'
 import type { KitAdapter, ZeroDevWalletKit } from './types'
@@ -46,11 +48,15 @@ describe('useZeroDevWalletKit overloads', () => {
       SolanaSigning['signAllTransactions']
     >()
     expectTypeOf(solana.features).toEqualTypeOf<SolanaSigning['features']>()
+    expectTypeOf(solana.chain).toEqualTypeOf<SolanaChain>()
+    expectTypeOf(solana.networks).toEqualTypeOf<readonly SolanaNetwork[]>()
+    expectTypeOf(solana.switchChain).parameter(0).toEqualTypeOf<SolanaChain>()
     expectTypeOf(useZeroDevWalletKit().solana).toMatchTypeOf<SolanaSigning>()
 
     const evm = useZeroDevWalletKit({ namespace: 'eip155' })
     expectTypeOf(evm).not.toHaveProperty('signMessage')
     expectTypeOf(evm).not.toHaveProperty('connection')
+    expectTypeOf(evm).not.toHaveProperty('chain')
     expectTypeOf(useZeroDevWalletKit().eip155).not.toHaveProperty('signMessage')
   })
 

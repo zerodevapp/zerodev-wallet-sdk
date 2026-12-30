@@ -134,6 +134,9 @@ export function useSolanaAdapter(
   const { store, config } = ctx
   const sliceStatus = useStore(store, (s) => s.solana.status)
   const connection = useStore(store, (s) => s.solana.connection)
+  const chain = useStore(store, (s) => s.solana.chain)
+  const networks = useStore(store, (s) => s.solana.networks)
+  const switchChain = useStore(store, (s) => s.solana.switchChain)
   const restoreSettled = useStore(store, (s) => s.solana.restoreSettled)
   const wallets = useSolanaWallets()
   const { walletInfo } = useWalletInfo('solana')
@@ -151,10 +154,13 @@ export function useSolanaAdapter(
     restore && !restoreSettled && sliceStatus === 'disconnected'
   const status: KitAccountStatus = restorePending ? 'reconnecting' : sliceStatus
 
-  // Bound to the connection alone, so the methods keep their identity
-  // across status, wallet-list and wallet-info changes, and a host can hang
-  // an effect or a callback off them.
-  const signing = useMemo(() => buildSolanaSigning(connection), [connection])
+  // Bound to the connection and the app's chain alone, so the methods keep
+  // their identity across status, wallet-list and wallet-info changes, and
+  // a host can hang an effect or a callback off them.
+  const signing = useMemo(
+    () => buildSolanaSigning(connection, chain),
+    [connection, chain],
+  )
 
   return useMemo(
     () => ({
@@ -168,6 +174,9 @@ export function useSolanaAdapter(
       walletConnect,
       connect: (params) => connectSolana({ store, config }, params),
       disconnect: () => disconnectSolana({ store, config }),
+      chain,
+      networks,
+      switchChain,
       connection,
       ...signing,
     }),
@@ -180,6 +189,9 @@ export function useSolanaAdapter(
       store,
       config,
       signing,
+      chain,
+      networks,
+      switchChain,
     ],
   )
 }

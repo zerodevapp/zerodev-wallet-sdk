@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useConnectors } from 'wagmi'
+import { useStore } from 'zustand'
 import { isZeroDevWalletConnect } from '../../auth/utils/isZeroDevWalletConnect'
+import { useKitStore } from '../../shared/hooks/useKitStore'
 import { errorMessage } from '../../shared/utils/errorMessage'
 import type { ZeroDevWalletConnectStamp } from '../../zeroDevWalletConnect'
+import { walletConnectChainsOf } from '../networks'
 import type { SolanaStandardWallet } from '../types'
 import { getSolanaWalletConnectProvider } from '../walletconnect/provider'
 import { getSolanaWalletConnectWallet } from '../walletconnect/wallet'
@@ -36,6 +39,9 @@ export function useSolanaWalletConnect(load = true): SolanaWalletConnect {
       | undefined
   )?.zdWalletConnectParams
   const enabled = !!params?.solana
+  // The proposal lists the host's declared networks; they are fixed at
+  // config time, so reading them once per render is as good as a memo.
+  const networks = useStore(useKitStore(), (s) => s.solana.networks)
 
   const [wallet, setWallet] = useState<SolanaStandardWallet | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -48,7 +54,12 @@ export function useSolanaWalletConnect(load = true): SolanaWalletConnect {
     setError(null)
     getSolanaWalletConnectProvider(params)
       .then((provider) => {
-        if (!disposed) setWallet(getSolanaWalletConnectWallet(provider))
+        if (disposed) return
+        setWallet(
+          getSolanaWalletConnectWallet(provider, {
+            chains: walletConnectChainsOf(networks),
+          }),
+        )
       })
       .catch((err) => {
         if (!disposed) setError(errorMessage(err))
@@ -56,7 +67,7 @@ export function useSolanaWalletConnect(load = true): SolanaWalletConnect {
     return () => {
       disposed = true
     }
-  }, [enabled, load, params?.projectId, attempt])
+  }, [enabled, load, params?.projectId, attempt, networks])
 
   return {
     enabled,
