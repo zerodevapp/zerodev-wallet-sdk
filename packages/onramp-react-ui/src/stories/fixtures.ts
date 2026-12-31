@@ -1,10 +1,8 @@
-import type { Meta, StoryObj } from '@storybook/react-vite'
+/** Data and a fetch mock shared by the stories. Not built, not published. */
 import type { OnrampOptions, OnrampQuote } from '@zerodev/data-api-contract'
-import { Screen } from '@zerodev/react-ui'
-import { OnrampForm } from './OnrampForm'
 
 const logoUrls = { light: null, dark: null }
-const options: OnrampOptions = {
+export const options: OnrampOptions = {
   country: 'US',
   countries: [
     { code: 'KW', name: 'Kuwait', flagUrl: null },
@@ -59,7 +57,7 @@ const options: OnrampOptions = {
     },
   ],
 }
-const quote: OnrampQuote = {
+export const quote: OnrampQuote = {
   provider: 'TRANSAK',
   paymentMethod: 'CREDIT_DEBIT_CARD',
   fiatCurrency: 'USD',
@@ -72,8 +70,10 @@ const quote: OnrampQuote = {
   lowKyc: false,
 }
 
-/** Answers the form's requests, so the stories need no server. */
-function mockApi(answers: Record<string, Response>) {
+type Answer = Response | ((body: unknown) => Response)
+
+/** Answers the form's requests, so the stories need no server. An answer may read the request body. */
+export function mockApi(answers: Record<string, Answer>) {
   return () => {
     const original = window.fetch
     window.fetch = async (input, init) => {
@@ -82,7 +82,10 @@ function mockApi(answers: Record<string, Response>) {
         window.location.href,
       )
       const answer = answers[pathname]
-      return answer ? answer.clone() : original(input, init)
+      if (!answer) return original(input, init)
+      if (answer instanceof Response) return answer.clone()
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
+      return answer(body)
     }
     return () => {
       window.fetch = original
@@ -90,67 +93,14 @@ function mockApi(answers: Record<string, Response>) {
   }
 }
 
-const OPTIONS = '/v1/onramp/options'
-const QUOTES = '/v1/onramp/quotes'
-
-const meta: Meta<typeof OnrampForm> = {
-  title: 'Onramp/OnrampForm',
-  component: OnrampForm,
-  parameters: { layout: 'centered' },
-  decorators: [
-    (Story) => (
-      <Screen>
-        <Story />
-      </Screen>
-    ),
-  ],
-  args: {
-    baseUrl: 'https://data-api.example',
-    projectId: 'project',
-    environment: 'sandbox',
-    walletAddress: '0x0f7825ca1fb359e3914b6ce61f370e776c8ca87b',
-  },
-  beforeEach: mockApi({
-    [OPTIONS]: Response.json(options),
-    [QUOTES]: Response.json({ quotes: [quote] }),
-  }),
-}
-
-export default meta
-type Story = StoryObj<typeof meta>
-
-export const Default: Story = {}
-
-/** Without `walletAddress` the user pastes one. */
-export const PastedAddress: Story = { args: { walletAddress: undefined } }
-
-/** One token: it is shown, but there is nothing to pick. */
-export const OneToken: Story = {
-  args: {
-    tokens: [
-      {
-        chainId: 42161,
-        address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
-      },
-    ],
-  },
-}
-
-export const AmountTooLow: Story = {
-  beforeEach: mockApi({
-    [OPTIONS]: Response.json(options),
-    [QUOTES]: Response.json(
-      {
-        error: 'The amount is below the minimum of 5.00 USD.',
-        reason: 'amount_too_low',
-      },
-      { status: 400 },
-    ),
-  }),
-}
-
-export const NotAvailable: Story = {
-  beforeEach: mockApi({
-    [OPTIONS]: Response.json({ ...options, paymentMethods: [], tokens: [] }),
-  }),
-}
+export const OPTIONS = '/v1/onramp/options'
+export const QUOTES = '/v1/onramp/quotes'
+export const SESSION_ID = '0f3b2c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e'
+export const SESSIONS = '/v1/onramp/sessions'
+export const STATUS = `${SESSIONS}/${SESSION_ID}`
+/** A purchase that stays unpaid, so the story never leaves the mock. */
+export const session = Response.json({
+  id: SESSION_ID,
+  url: 'https://provider.example/pay',
+})
+export const waiting = Response.json({ status: 'waiting', transaction: null })

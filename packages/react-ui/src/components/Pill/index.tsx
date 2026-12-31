@@ -30,6 +30,7 @@ export function Pill({
   trailingIcon,
   className,
   ref,
+  onKeyDown,
   ...rest
 }: PillProps) {
   if (loading) return <PillSkeleton className={className} disabled={disabled} />
@@ -38,7 +39,16 @@ export function Pill({
 
   const interactive = Boolean(onClick) && !disabled
 
+  // A host that renders the pill through `asChild`, such as a Radix Select
+  // trigger, brings its own key handling, role and click handler. The keys it
+  // leaves alone are left alone on purpose (Space during a typeahead search),
+  // and its click handler needs an event, so the button fallback is only for
+  // a pill with no key handler of its own.
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (onKeyDown) {
+      onKeyDown(event)
+      return
+    }
     if (!interactive) return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
@@ -61,13 +71,10 @@ export function Pill({
         disabled ? 'zd:bg-neutral-disabled' : 'zd:cursor-pointer',
         className,
       )}
+      {...(interactive && { role: 'button', tabIndex: 0 })}
       {...rest}
-      {...(interactive && {
-        role: 'button',
-        tabIndex: 0,
-        onClick,
-        onKeyDown: handleKeyDown,
-      })}
+      onClick={interactive ? onClick : undefined}
+      onKeyDown={handleKeyDown}
     >
       <div className="zd:flex zd:min-w-0 zd:items-center zd:gap-1.5">
         {/* 44×44 logo well with a 34×34 centered inner disc. Figma places the

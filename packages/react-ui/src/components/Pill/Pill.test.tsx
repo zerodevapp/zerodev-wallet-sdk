@@ -63,6 +63,44 @@ describe('Pill', () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
+  it('lets a host such as a Radix trigger keep its role and handle its keys', () => {
+    const onClick = vi.fn()
+    const onKeyDown = vi.fn((event: { preventDefault: () => void }) =>
+      event.preventDefault(),
+    )
+    render(
+      <Pill
+        label="USDC"
+        onClick={onClick}
+        onKeyDown={onKeyDown}
+        role="combobox"
+      />,
+    )
+    const trigger = screen.getByRole('combobox')
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+    expect(onKeyDown).toHaveBeenCalledTimes(1)
+    // The host handled Enter, so the button fallback must not fire too.
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('leaves a key alone when the host left it alone', () => {
+    // Radix ignores Space during a typeahead search, and its click handler
+    // needs the event: calling it without one would throw.
+    const onClick = vi.fn()
+    const onKeyDown = vi.fn()
+    render(
+      <Pill
+        label="USDC"
+        onClick={onClick}
+        onKeyDown={onKeyDown}
+        role="combobox"
+      />,
+    )
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: ' ' })
+    expect(onKeyDown).toHaveBeenCalledTimes(1)
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
   it('renders as non-interactive when disabled, even with onClick', () => {
     const onClick = vi.fn()
     render(<Pill label="Arbitrum One" onClick={onClick} disabled />)

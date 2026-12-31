@@ -32,5 +32,14 @@ export {
   OnrampError,
   openOnramp,
 } from './client'
-export { OnrampForm, type OnrampFormProps } from './OnrampForm'
-export { OnrampPicker, type OnrampPickerProps } from './OnrampPicker'
+export { OnrampForm, type OnrampFormProps } from './components/OnrampForm'
+export {
+  OnrampPicker,
+  type OnrampPickerItem,
+  type OnrampPickerProps,
+} from './components/OnrampPicker'
+export {
+  type Purchase,
+  PurchaseStatus,
+  type PurchaseStatusProps,
+} from './components/PurchaseStatus'
