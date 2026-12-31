@@ -506,8 +506,8 @@ importers:
   packages/onramp-react-ui:
     dependencies:
       '@zerodev/data-api-contract':
-        specifier: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@5eea4ef
-        version: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@5eea4ef(zod@4.6.6)
+        specifier: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@24326f7
+        version: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@24326f7(zod@4.6.6)
       '@zerodev/react-ui':
         specifier: workspace:*
         version: link:../react-ui
@@ -5474,8 +5474,8 @@ packages:
     peerDependencies:
       zod: ^4.6.6
 
-  '@zerodev/data-api-contract@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@5eea4ef':
-    resolution: {tarball: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@5eea4ef}
+  '@zerodev/data-api-contract@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@24326f7':
+    resolution: {tarball: https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@24326f7}
     version: 0.5.0
     engines: {node: '>=20.19.0'}
     peerDependencies:
@@ -16327,7 +16327,7 @@ snapshots:
     dependencies:
       zod: 4.6.6
 
-  '@zerodev/data-api-contract@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@5eea4ef(zod@4.6.6)':
+  '@zerodev/data-api-contract@https://pkg.pr.new/zerodevapp/zerodev-data-api/@zerodev/data-api-contract@24326f7(zod@4.6.6)':
     dependencies:
       zod: 4.6.6
 
