@@ -1,14 +1,19 @@
-import type {
-  OnrampEnvironment,
-  OnrampErrorReason,
-  OnrampErrorResponse,
-  OnrampOptions,
-  OnrampQuote,
-  OnrampQuoteRequest,
-  OnrampSession,
-  OnrampSessionRequest,
-  OnrampSessionStatus,
+import {
+  type OnrampEnvironment,
+  type OnrampErrorReason,
+  type OnrampErrorResponse,
+  type OnrampOptions,
+  OnrampOptionsSchema,
+  type OnrampQuote,
+  type OnrampQuoteRequest,
+  OnrampQuotesSchema,
+  type OnrampSession,
+  type OnrampSessionRequest,
+  OnrampSessionSchema,
+  type OnrampSessionStatus,
+  OnrampSessionStatusSchema,
 } from '@zerodev/data-api-contract'
+import type { ZodType } from 'zod'
 
 export type OnrampConfig = {
   /** Origin of the Data API, for example http://localhost:4004 */
@@ -52,7 +57,12 @@ export function getOnrampOptions({
   country,
   ...call
 }: GetOnrampOptionsParameters): Promise<OnrampOptions> {
-  return request(call, 'options', { query: country ? { country } : {} })
+  return request(
+    call,
+    'options',
+    { query: country ? { country } : {} },
+    OnrampOptionsSchema,
+  )
 }
 
 /** Every provider's offer, best first. Rejects when there is none, so it is never empty. */
@@ -61,13 +71,36 @@ export async function getOnrampQuotes({
   projectId,
   environment,
   signal,
-  ...body
+  country,
+  fiatCurrency,
+  fiatAmount,
+  paymentMethod,
+  token,
+  walletAddress,
 }: GetOnrampQuotesParameters): Promise<OnrampQuote[]> {
-  const { quotes } = await request<{ quotes: OnrampQuote[] }>(
+  // Only the declared fields: the API refuses unknown keys, such as a `provider`
+  // left over from session parameters.
+  const body = {
+    country,
+    fiatCurrency,
+    fiatAmount,
+    ...(paymentMethod !== undefined && { paymentMethod }),
+    token,
+    walletAddress,
+  }
+  const { quotes } = await request(
     { baseUrl, projectId, environment, signal },
     'quotes',
     { body },
+    OnrampQuotesSchema,
   )
+  if (quotes.length === 0) {
+    throw new OnrampError(
+      'Nobody sells this right now. Please try again later.',
+      200,
+      'no_quotes',
+    )
+  }
   return quotes
 }
 
@@ -77,11 +110,29 @@ export function createOnrampSession({
   projectId,
   environment,
   signal,
-  ...body
+  country,
+  fiatCurrency,
+  fiatAmount,
+  paymentMethod,
+  token,
+  walletAddress,
+  provider,
 }: CreateOnrampSessionParameters): Promise<OnrampSession> {
-  return request({ baseUrl, projectId, environment, signal }, 'sessions', {
-    body,
-  })
+  const body = {
+    country,
+    fiatCurrency,
+    fiatAmount,
+    paymentMethod,
+    token,
+    walletAddress,
+    provider,
+  }
+  return request(
+    { baseUrl, projectId, environment, signal },
+    'sessions',
+    { body },
+    OnrampSessionSchema,
+  )
 }
 
 /**
@@ -114,15 +165,22 @@ export function getOnrampStatus({
   sessionId,
   ...call
 }: GetOnrampStatusParameters): Promise<OnrampSessionStatus> {
-  return request(call, `sessions/${encodeURIComponent(sessionId)}`, {
-    query: {},
-  })
+  return request(
+    call,
+    `sessions/${encodeURIComponent(sessionId)}`,
+    { query: {} },
+    OnrampSessionStatusSchema,
+  )
 }
+
+const UNEXPECTED = 'Something went wrong. Please try again.'
 
 async function request<T>(
   { baseUrl, projectId, environment = 'production', signal }: Call,
   path: string,
   input: { query: Record<string, string> } | { body: object },
+  /** The shape of a successful answer. Anything else is an error, never shown to the user as data. */
+  schema: ZodType<T>,
 ): Promise<T> {
   const url = new URL(`/v1/onramp/${path}`, baseUrl)
   const init: RequestInit = {
@@ -145,17 +203,23 @@ async function request<T>(
     response = await fetch(url, init)
   } catch (error) {
     if (signal?.aborted) throw error
-    throw new OnrampError('Something went wrong. Please try again.')
+    throw new OnrampError(UNEXPECTED)
   }
-  const json = await response.json().catch(() => undefined)
-  if (response.ok && json !== undefined) return json as T
+  const json: unknown = await response.json().catch((error: unknown) => {
+    // A cancellation while the body is still arriving is still a cancellation.
+    if (signal?.aborted) throw error
+    return undefined
+  })
+  if (response.ok) {
+    const parsed = schema.safeParse(json)
+    if (parsed.success) return parsed.data
+    throw new OnrampError(UNEXPECTED, response.status)
+  }
   const error = json as Partial<OnrampErrorResponse> | undefined
   // Only messages that carry a status below 500 or a reason are written for users.
   const written = error?.error && (error.reason || response.status < 500)
   throw new OnrampError(
-    written && error?.error
-      ? error.error
-      : 'Something went wrong. Please try again.',
+    written && error?.error ? error.error : UNEXPECTED,
     response.status,
     error?.reason,
   )
