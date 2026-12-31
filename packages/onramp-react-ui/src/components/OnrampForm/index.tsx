@@ -19,6 +19,7 @@ import {
   openOnramp,
 } from '../../client'
 import { format, formatFiat, providerName, shorten } from '../../utils/format'
+import { QUOTE_MISMATCH, SANDBOX_NOTE } from '../../utils/notes'
 import { OnrampPicker } from '../OnrampPicker'
 import { type Purchase, PurchaseStatus } from '../PurchaseStatus'
 
@@ -65,6 +66,8 @@ export function OnrampForm({
   const [purchase, setPurchase] = useState<Purchase>()
   const [buying, setBuying] = useState(false)
   const [message, setMessage] = useState<string>()
+  // Bumped by "Try again" when the options could not be loaded.
+  const [attempt, setAttempt] = useState(0)
 
   const set = (change: Partial<Values>) =>
     setValues((current) => ({ ...current, ...change }))
@@ -77,6 +80,7 @@ export function OnrampForm({
     projectId,
     environment ?? '',
     values.country ?? '',
+    attempt, // a retry is a new request
   ].join('\0')
   const options = loaded?.key === key ? loaded.options : undefined
   // The country list of the last answer stays, so the user can still pick.
@@ -174,7 +178,19 @@ export function OnrampForm({
         signal: abort.signal,
       })
         .then(
-          ([best]) => setQuoted({ key: quoteKey, quote: best }),
+          ([best]) => {
+            // The purchase is made from the selection, so an offer for
+            // anything else is no offer: it is not shown, let alone sold.
+            if (
+              best.token !== token ||
+              best.fiatCurrency !== fiatCurrency ||
+              best.paymentMethod !== paymentMethod
+            ) {
+              setMessage(QUOTE_MISMATCH)
+              return
+            }
+            setQuoted({ key: quoteKey, quote: best })
+          },
           (error: Error) => {
             if (!abort.signal.aborted) setMessage(error.message)
           },
@@ -214,6 +230,7 @@ export function OnrampForm({
       !quote ||
       !options ||
       !selectedToken ||
+      !token ||
       !country ||
       !paymentMethod ||
       !fiatCurrency ||
@@ -230,7 +247,7 @@ export function OnrampForm({
         fiatCurrency,
         fiatAmount,
         paymentMethod,
-        token: quote.token,
+        token,
         walletAddress,
         provider: quote.provider,
       })
@@ -264,6 +281,8 @@ export function OnrampForm({
   const note =
     message ??
     (options && !available ? 'Not available in this country.' : undefined)
+  // Nothing to show and nothing to do: the options never arrived.
+  const optionsFailed = options === undefined && message !== undefined
 
   return (
     <div className="zd-scope zd:flex zd:min-h-full zd:w-full zd:flex-col zd:gap-2 zd:pt-4 zd:pb-6">
@@ -438,11 +457,20 @@ export function OnrampForm({
           {note}
         </Text>
       )}
-      <Button
-        text={selectedToken ? `Buy ${selectedToken.symbol}` : 'Continue'}
-        disabled={!ready || buying}
-        onClick={buy}
-      />
+      {environment === 'sandbox' && (
+        <Text className="zd:px-2 zd:text-center zd:text-body3 zd:text-neutral-tertiary">
+          {SANDBOX_NOTE}
+        </Text>
+      )}
+      {optionsFailed ? (
+        <Button text="Try again" onClick={() => setAttempt((n) => n + 1)} />
+      ) : (
+        <Button
+          text={selectedToken ? `Buy ${selectedToken.symbol}` : 'Continue'}
+          disabled={!ready || buying}
+          onClick={buy}
+        />
+      )}
     </div>
   )
 }

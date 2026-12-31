@@ -134,6 +134,68 @@ it('keeps looking after a failed purchase, which can still complete', async () =
   }
 })
 
+it('measures the half hour in time, not in lookups', async () => {
+  vi.useFakeTimers()
+  try {
+    // Every lookup takes five seconds, so there are half as many of them.
+    vi.mocked(client.getOnrampStatus).mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(
+            () => resolve({ status: 'waiting', transaction: null }),
+            5_000,
+          ),
+        ),
+    )
+    render(<PurchaseStatus purchase={purchase()} onBack={() => {}} />)
+    await act(() => vi.advanceTimersByTimeAsync(30 * 60_000 + 10_000))
+    expect(
+      screen.getByText(/We stopped checking after 30 minutes/),
+    ).toBeTruthy()
+    const calls = vi.mocked(client.getOnrampStatus).mock.calls.length
+    expect(calls).toBeLessThanOrEqual(181)
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(client.getOnrampStatus).toHaveBeenCalledTimes(calls)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('starts over for another session, even without being unmounted', async () => {
+  vi.useFakeTimers()
+  try {
+    vi.mocked(client.getOnrampStatus)
+      .mockResolvedValueOnce({ status: 'failed', transaction: null })
+      .mockResolvedValue({ status: 'waiting', transaction: null })
+    const { rerender } = render(
+      <PurchaseStatus purchase={purchase()} onBack={() => {}} />,
+    )
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+    rerender(
+      <PurchaseStatus
+        purchase={{ ...purchase(), sessionId: 'another' }}
+        onBack={() => {}}
+      />,
+    )
+    // Back to the start, and the next lookup is for the new session.
+    expect(
+      screen.getByText('Finish your purchase in the other tab.'),
+    ).toBeTruthy()
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
+    expect(client.getOnrampStatus).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sessionId: 'another' }),
+    )
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('says so when the purchase is a test', () => {
+  render(<PurchaseStatus purchase={purchase()} onBack={() => {}} />)
+  expect(screen.getByText(/Test mode: no real money moves/)).toBeTruthy()
+})
+
 it('stops looking after half an hour and says so', async () => {
   vi.useFakeTimers()
   try {

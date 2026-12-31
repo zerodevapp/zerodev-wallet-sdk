@@ -26,6 +26,7 @@ import {
   providerName,
   shorten,
 } from '../../utils/format'
+import { SANDBOX_NOTE } from '../../utils/notes'
 
 /**
  * What the user started, kept until they go back to the form. It carries the
@@ -76,9 +77,14 @@ const STEPS: Record<
 
 /**
  * What the user sees after the provider opened: the amount they are buying,
- * where the purchase stands, and a way back.
+ * where the purchase stands, and a way back. Another purchase starts from
+ * scratch: nothing of the previous session's status, failures or clock stays.
  */
-export function PurchaseStatus({
+export function PurchaseStatus(props: PurchaseStatusProps) {
+  return <PurchaseStatusOf key={props.purchase.sessionId} {...props} />
+}
+
+function PurchaseStatusOf({
   purchase,
   onBack,
   initialStatus = 'waiting',
@@ -91,7 +97,9 @@ export function PurchaseStatus({
   })
   const [failures, setFailures] = useState(0)
   const [gaveUp, setGaveUp] = useState(false)
-  const polls = useRef(0)
+  // When the screen opened. Counting lookups would stretch the half hour by
+  // however long each lookup took.
+  const openedAt = useRef(Date.now())
   const status = session.status
 
   // One lookup at a time, the next one after the previous settled, so that a
@@ -119,8 +127,7 @@ export function PurchaseStatus({
         setFailures((count) => count + 1)
       }
       if (abort.signal.aborted) return
-      polls.current += 1
-      if (polls.current * STATUS_POLL_MS >= STATUS_POLL_FOR_MS) {
+      if (Date.now() - openedAt.current >= STATUS_POLL_FOR_MS) {
         setGaveUp(true)
         return
       }
@@ -213,6 +220,11 @@ export function PurchaseStatus({
         {!over && (
           <Text className="zd:text-body3 zd:text-neutral-tertiary">
             Going back does not cancel a payment you already made.
+          </Text>
+        )}
+        {environment === 'sandbox' && (
+          <Text className="zd:text-body3 zd:text-neutral-tertiary">
+            {SANDBOX_NOTE}
           </Text>
         )}
       </div>

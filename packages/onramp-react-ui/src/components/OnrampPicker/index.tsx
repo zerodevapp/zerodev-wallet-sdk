@@ -73,16 +73,25 @@ export function OnrampPicker({
 
   return (
     <Select value={value ?? ''} onValueChange={onChange} disabled={fixed}>
+      {/* Both triggers are real buttons: Radix measures and controls the trigger
+          through a ref, which a react-ui component only forwards on React 19. */}
       <SelectTrigger asChild aria-label={label}>
         {pill ? (
-          <Pill
-            label={selected?.name ?? '–'}
-            {...(selectedLogo && { logoUri: selectedLogo })}
-            disabled={fixed}
-            loading={loading}
-            trailingIcon={!fixed && <SelectIcon />}
-            className={className}
-          />
+          <button
+            type="button"
+            className={cn(
+              'zd:flex zd:w-full zd:min-w-0 zd:rounded-2xl zd:bg-transparent zd:p-0 zd:text-left',
+              className,
+            )}
+          >
+            <Pill
+              label={selected?.name ?? '–'}
+              {...(selectedLogo && { logoUri: selectedLogo })}
+              disabled={fixed}
+              loading={loading}
+              trailingIcon={!fixed && <SelectIcon />}
+            />
+          </button>
         ) : (
           <button
             type="button"

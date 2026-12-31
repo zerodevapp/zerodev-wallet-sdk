@@ -143,6 +143,60 @@ it('takes a quote whose amount the provider rounded, but not a stale one', async
   expect(screen.queryByText('18.9')).toBeNull()
 })
 
+it('never sells an offer for something else than the selection', async () => {
+  // A quote for USDC on Base, when USDC on Arbitrum was asked for.
+  vi.mocked(client.getOnrampQuotes).mockResolvedValue([
+    { ...quote('TRANSAK', '93.93'), token: 'USDC_BASE' },
+  ])
+  render(<OnrampForm {...props} />)
+  await screen.findByText(
+    'The offer did not match your request. Please try again.',
+  )
+  expect(button()).toHaveProperty('disabled', true)
+  expect(screen.queryByText('93.93')).toBeNull()
+  button().click()
+  expect(client.openOnramp).not.toHaveBeenCalled()
+})
+
+it('buys the selection, not whatever the quote names', async () => {
+  vi.mocked(client.openOnramp).mockResolvedValue({
+    id: 'session',
+    url: 'https://provider.test/pay',
+  })
+  render(<OnrampForm {...props} />)
+  await waitFor(() => expect(button()).toHaveProperty('disabled', false))
+  button().click()
+  await screen.findByText('Finish your purchase in the other tab.')
+  expect(client.openOnramp).toHaveBeenCalledWith(
+    expect.objectContaining({
+      token: 'USDC_ARBITRUM',
+      fiatCurrency: 'USD',
+      paymentMethod: 'CREDIT_DEBIT_CARD',
+    }),
+  )
+})
+
+it('offers to try again when the options cannot be loaded', async () => {
+  const options = vi.mocked(client.getOnrampOptions).getMockImplementation()
+  vi.mocked(client.getOnrampOptions).mockRejectedValueOnce(
+    new Error('Something went wrong. Please try again.'),
+  )
+  render(<OnrampForm {...props} />)
+  await screen.findByText('Something went wrong. Please try again.')
+  const retry = screen.getByRole('button', { name: 'Try again' })
+  vi.mocked(client.getOnrampOptions).mockImplementation(
+    options ?? (() => Promise.reject()),
+  )
+  retry.click()
+  await screen.findByText('USDC')
+  await waitFor(() => expect(button()).toHaveProperty('disabled', false))
+})
+
+it('says so when the purchase is a test', async () => {
+  render(<OnrampForm {...props} environment="sandbox" />)
+  await screen.findByText(/Test mode: no real money moves/)
+})
+
 it('reads only plain decimal amounts', async () => {
   render(<OnrampForm {...props} />)
   await waitFor(() => expect(button()).toHaveProperty('disabled', false))
