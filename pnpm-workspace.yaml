@@ -27,12 +27,22 @@ overrides:
   # @expo/code-signing-certificates declare ^1.4.0, which admits 1.5.0; the
   # override keeps the floor if a future dependency declares less.
   'node-forge@<1.5.0': '^1.5.0'
-  # ws 8.23.0 caps the pong frames it buffers for a peer that floods pings and
-  # stops reading (GHSA-37g9-w4hg-h9qr). viem pins ws 8.21.0 exactly through
-  # 2.58.8 and moved to 8.23.1 in 2.58.10 (verified 2026-12-09), which is above
-  # the 2.55.5 ceiling set at the top of this block. Remove once that viem
-  # override reaches >=2.58.10.
-  'ws@>=8.0.0 <8.23.0': '^8.23.0'
+  # ws 8.23.4 (2026-12-18) is the floor for the frame-parsing and decompression
+  # DoS batch of 2026-12 (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr,
+  # GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525), on top of the pong-buffer cap
+  # 8.23.0 brought (GHSA-37g9-w4hg-h9qr). viem pins ws 8.21.0 exactly through
+  # 2.58.8, above the 2.55.5 ceiling set at the top of this block, and
+  # happy-dom declares ^8.21.0. Remove once every dependent admits >=8.23.4.
+  'ws@>=8.0.0 <8.23.4': '^8.23.4'
+  # The same batch on the 7.x line, which @react-native/dev-middleware pins
+  # (^7.5.10) under the expo-example app. 7.5.16 is the patched floor.
+  'ws@>=7.0.0 <7.5.16': '^7.5.16'
+  # js-yaml 4.3.3 and 3.15.3 (2026-12-06) fix uncontrolled resource consumption
+  # on crafted input (GHSA-2xrw-5p2q-h55j). Only the changesets CLI reaches
+  # either copy (@changesets/parse ^4.1.1, read-yaml-file ^3.6.1), on our own
+  # changeset files. Both ranges admit the fix; the overrides keep the floor.
+  'js-yaml@>=4.0.0 <4.3.3': '^4.3.3'
+  'js-yaml@>=3.0.0 <3.15.3': '^3.15.3'
   # semver 7.8.6 fixes slow range parsing that a crafted range string can turn
   # into a ReDoS (GHSA-rfgr-cjwv-66j6). @reown/appkit pins semver 7.7.2 exactly
   # (1.8.11 installed, latest 2.0.0 still does, verified 2026-12-16), so a
@@ -108,6 +118,13 @@ auditConfig:
     # lists come from that tooling, never from user input. @expo/cli dropped
     # glob in 58.1.20. Remove once expo-example moves to Expo SDK 58.
     - GHSA-qxr8-q827-836c
+    # glob builds an `ignore` pattern from an unescaped directory name when
+    # `includeChildMatches` is false, leaking children and hiding siblings
+    # (moderate), patched only in >=15.0.5 (verified 2026-12-31). Same copy as
+    # above: @expo/cli pins glob ^13, dev tooling behind expo-example, and the
+    # Expo callers never set `includeChildMatches`. Remove once expo-example
+    # moves to an Expo SDK whose CLI admits glob 15.
+    - GHSA-ph72-6qx5-m2gq
     # glob drops an absolute `ignore` pattern when the `root` or `cwd` path
     # contains braces (moderate), patched only in >=14.0.6 (verified
     # 2026-12-09). No 13.x or 7.x release has the fix. Two copies: 13.0.7 under
